@@ -1,23 +1,10 @@
 # Iron Man for PengVIn (a port)
 
-**This is a port, not our own mod.** The mod is **[Iron Man and His Abilities](https://www.gtavimods.com/iron-man-and-his-abilities-for-gta-6/) by kiki & zdix**. By their own notes, the suit is based on the Mark 85 by nsh3t and the sounds and pictures on IronmanV by JulioNIB, both made for GTA V. All credit goes to them.
-
-The original has no licence, so **none of its files are in this repository or in the release**. You download it from the authors' page, and `make-port.py` turns it into a mod for PengVIn on Linux.
+**This is a port, not our own mod.** The mod is **Iron Man and His Abilities by kiki & zdix**. By their notes, the suit is based on the Mark 85 by nsh3t and the sounds and pictures on IronmanV by JulioNIB, both made for GTA V. All credit goes to them.
 
 ## Install
 
-1. Download `ironman.rar` (version of 26 December 2026) from the [authors' page](https://www.gtavimods.com/iron-man-and-his-abilities-for-gta-6/).
-2. Download and unpack the zip from [Releases](https://github.com/SilentProvider244/iron-man-pengvin/releases).
-3. In the unpacked folder:
-
-       python3 make-port.py /path/to/ironman.rar
-
-   Texts are German on a German system, else English; `--lang en` or `--lang de` sets it. You need Python 3 and one of `bsdtar`, `unrar` or `7z`.
-4. Move the new `iron-man` folder into PengVIn's `mods` folder and switch the mod on. [VISE](https://git.gtahub.st/pengvin-community/pengvin-community-mods) has to be installed too.
-
-## Known problem
-
-The suit can turn black after a few seconds: its colours are not shown then. Flying and the weapons still work. This is being looked into.
+Download the zip from [Releases](https://github.com/SilentProvider244/iron-man-pengvin/releases), unpack it into PengVIn's `mods` folder and switch the mod on. VISE has to be installed too.
 
 ## Controls
 
@@ -34,6 +21,12 @@ The suit can turn black after a few seconds: its colours are not shown then. Fly
 | Chest laser | G or mouse wheel | Triangle / Y |
 | Missiles, Jericho | R, J | L2 + Square, L2 + D-pad down |
 
+English and German, following the language of the game.
+
+## Known problem
+
+The suit can turn black after a few seconds. Flying and the weapons still work. This is being looked into.
+
 > **This mod is designed to work on a NON-OFFICIAL port of GTA VI on PC.**
 > It may be unstable or not work properly.
 >
@@ -46,6 +39,10 @@ The suit can turn black after a few seconds: its colours are not shown then. Fly
 - The suit is on L3 + D-pad left instead of L3 + R3.
 - The help panel is moved so it is not covered.
 
-## Licence
+## Credits and licence
 
-The files here are GPL-3.0-or-later, see [LICENSE](LICENSE); `crates/vise-bridge` belongs to VISE ([MIT](LICENSE-VISE.txt)). This does not cover the original mod, which belongs to its authors. If you are one of them and want something changed or taken down, please open an issue. Not affiliated with or endorsed by Marvel, Rockstar Games or Take-Two Interactive.
+- **Iron Man and His Abilities** by kiki & zdix: the mod itself, `scripts/` and `mods/`.
+- **Mark 85** by nsh3t and **IronmanV** by JulioNIB (GTA V), as named by the authors.
+- **Port:** SilentProvider244. The port's own files (`src/`, `build.sh`) are GPL-3.0-or-later, see [LICENSE](LICENSE); `crates/vise-bridge` belongs to VISE ([MIT](LICENSE-VISE.txt)).
+
+Not affiliated with or endorsed by Marvel, Rockstar Games or Take-Two Interactive.
