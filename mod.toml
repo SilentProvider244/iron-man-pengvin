@@ -1,0 +1,7 @@
+name = "Iron Man (port)"
+version = "1.0.0-pengvin.2"
+author = "kiki & zdix"
+description = "Port of the Iron Man mod by kiki & zdix: Mark 85 suit with flight, repulsors, chest laser and missiles. Home or L3 + D-pad left."
+library = "libiron_man.so"
+requires = ["vise"]
+enabled = false
