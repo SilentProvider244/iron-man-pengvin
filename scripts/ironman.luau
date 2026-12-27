@@ -2397,7 +2397,9 @@ vise.on_tick(function(raw: number)
         lang_at = clock
         local ok, id = call("LOCALIZATION::GET_CURRENT_LANGUAGE", "->i32")
         if ok then
-            DE = tonumber(id) == 2
+            -- The game gives the hash of the language's short name.
+            local lang = (tonumber(id) or 0) % 4294967296
+            DE = lang == 2 or lang == vise.joaat("de") % 4294967296 or lang == vise.joaat("de-de") % 4294967296
         end
     end
     pad_read()
