@@ -124,8 +124,22 @@ local function bone(ped: string, tag: number, near: V3): V3
     return { near[1], near[2], near[3] + 0.4 }
 end
 
+-- port: with the setting "police" on, a blast carries your name, so the game can hold it against you
+local police = true
+vise.events.on("ironman:config", function(p: any)
+    if type(p) == "table" and type(p.police) == "boolean" then
+        police = p.police
+    end
+end)
+local function blast(p: V3, scale: number, heard: boolean, hidden: boolean, shake: number)
+    if police and owner ~= nil and vise.native.handle_valid(owner) then
+        call("FIRE::ADD_OWNED_EXPLOSION", "h,v3,i32,f32,b,b,f32->", owner, p[1], p[2], p[3], EXP_GRENADE, scale, heard, hidden, shake)
+    else
+        call("FIRE::ADD_EXPLOSION", "v3,i32,f32,b,b,f32->", p[1], p[2], p[3], EXP_GRENADE, scale, heard, hidden, shake)
+    end
+end
 local function explode(p: V3, scale: number, shake: number)
-    call("FIRE::ADD_EXPLOSION", "v3,i32,f32,b,b,f32->", p[1], p[2], p[3], EXP_GRENADE, scale, true, false, shake)
+    blast(p, scale, true, false, shake)
 end
 
 local function read_skeleton(ped: string)
@@ -1131,7 +1145,7 @@ function Fight.smash(h: string, at: V3, dir: V3, force: number)
     local deep = add(at, dir, 0.35)
     call("VEHICLE::SET_VEHICLE_EXPLODES_ON_HIGH_EXPLOSION_DAMAGE", "h,b->", h, false)
     if heavy < 2.5 then
-        call("FIRE::ADD_EXPLOSION", "v3,i32,f32,b,b,f32->", deep[1], deep[2], deep[3], EXP_GRENADE, 0.25, false, true, 0.0)
+        blast(deep, 0.25, false, true, 0.0)
     end
     vise.log(string.format("ironman: vehicule projete a %.1f m/s, rotation %.1f, poids x%.1f", speed, length(w), heavy))
 end

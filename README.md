@@ -23,6 +23,8 @@ Download the zip from [Releases](https://github.com/SilentProvider244/iron-man-p
 
 English and German, following the language of the game.
 
+**Police react to Iron Man** (Pause menu → PengVIn → Mods → Iron Man, on by default): your repulsors, laser, missiles and punches count as yours, so they can bring you a wanted level. Off, blasts have no culprit, as in the original.
+
 ## Known problem
 
 The suit can turn black after a few seconds. Flying and the weapons still work. This is being looked into.
@@ -37,6 +39,7 @@ The suit can turn black after a few seconds. Flying and the weapons still work. 
 - Packed for PengVIn, with VISE loading the scripts, models and textures.
 - English and German texts instead of French, WASD instead of ZQSD.
 - The suit is on L3 + D-pad left instead of L3 + R3.
+- Blasts carry your name, so the police can react. There is a setting for it.
 - The help panel is moved so it is not covered.
 
 ## Credits and licence
