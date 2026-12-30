@@ -22,7 +22,21 @@ typedef struct{obj o;VkCommandBuffer cmd;pso*ps;root*rg,*rc;u64 ag[16],ac[16];u3
 typedef struct{obj o;u64 v;}fence_;
 static res*allr[512];static int nres; static u64 nextva=0x200000000000ull;
 static VkFormat dxf(u32 f,int depth){switch(f){case 2:return 109;case 6:return 106;case 9:case 10:return 97;case 13:return 92;case 16:return 103;case 24:return 64;case 26:return 122;case 27:case 28:return 37;case 29:return 43;case 30:return 41;case 33:case 34:return 83;case 39:return depth?126:100;case 19:case 20:return 130;case 40:return 126;case 41:return 100;case 42:return 98;case 54:return 76;case 56:return 70;case 57:return 74;case 61:return 9;case 67:return 123;case 87:return 44;case 91:return 50;case 0:return 0;}say("[grafik] unbekanntes Format %u\n",f);return 0;}
-static u32 memtyp(u32 bits,u32 want){for(int run=0;run<2;run++)for(u32 i=0;i<gmem.memoryTypeCount;i++)if(bits>>i&1&&(gmem.memoryTypes[i].propertyFlags&want)==want&&(run||!(gmem.memoryTypes[i].propertyFlags&0xc0)))return i;return 0;}
+static u32 memtyp(u32 bits,u32 want){
+ u32 excl=(want==1)?2:(want==6||want==0xe)?1:0;
+ for(int tier=0;tier<4;tier++){
+  u32 w=(tier<2)?want:(want==0xe?6:want==6?2:want);
+  u32 ex=(tier&1)?0:excl;
+  if(tier>=2&&want!=0xe&&want!=6)continue;
+  for(int run=0;run<2;run++)for(u32 i=0;i<gmem.memoryTypeCount;i++){
+   if(!(bits>>i&1))continue;
+   u32 f=gmem.memoryTypes[i].propertyFlags;
+   if((f&w)!=w||(f&ex))continue;
+   if(run||!(f&0xc0))return i;
+  }
+ }
+ if(want==0xe)for(u32 i=0;i<gmem.memoryTypeCount;i++)if((bits>>i&1)&&(gmem.memoryTypes[i].propertyFlags&2))return i;
+ return bits?(u32)__builtin_ctz(bits):0;}
 // ---- neue Bilder muessen einmal nach GENERAL
 static int hudzieh;static res*neu[64];static int nneu; static res*null_t,*null_u;
 static void bar(VkCommandBuffer c){VkMemoryBarrier m={VK_STRUCTURE_TYPE_MEMORY_BARRIER,0,0x10000,0x18000};vk_CmdPipelineBarrier(c,0x10000,0x10000,0,1,&m,0,0,0,0);}
@@ -30,7 +44,7 @@ static void bereit(VkCommandBuffer c){for(int i=0;i<nneu;i++){VkImageMemoryBarri
   if(!neu[i]->depth){VkClearColorValue z={0};VkImageSubresourceRange r={1,0,~0u,0,~0u};vk_CmdClearColorImage(c,neu[i]->img,1,&z,1,&r);}}if(nneu)bar(c);nneu=0;}
 static void**vt[oN];
 static res* mkres(const rdesc*d,u32 heap){res*r=calloc(1,sizeof*r);r->o=(obj){vt[oRES],oRES,1};r->d=*d;VkMemoryRequirements q;VkMemoryAllocateInfo ai={VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
- if(d->dim==1){VkBufferCreateInfo b={VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,0,0,d->w,0x1ff};VK(vk_CreateBuffer(G,&b,0,&r->buf));vk_GetBufferMemoryRequirements(G,r->buf,&q);ai.allocationSize=q.size;ai.memoryTypeIndex=memtyp(q.memoryTypeBits,heap==1?1:heap==3?0xe:6);VK(vk_AllocateMemory(G,&ai,0,&r->mem));VK(vk_BindBufferMemory(G,r->buf,r->mem,0));
+ if(d->dim==1){VkBufferCreateInfo b={VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,0,0,d->w,heap==3?0x123u:0x1ffu};VK(vk_CreateBuffer(G,&b,0,&r->buf));vk_GetBufferMemoryRequirements(G,r->buf,&q);ai.allocationSize=q.size;ai.memoryTypeIndex=memtyp(q.memoryTypeBits,heap==1?1:heap==3?0xe:6);VK(vk_AllocateMemory(G,&ai,0,&r->mem));VK(vk_BindBufferMemory(G,r->buf,r->mem,0));
   if(heap!=1)VK(vk_MapMemory(G,r->mem,0,~0ull,0,(void**)&r->map));r->size=d->w;r->va=nextva;nextva+=(d->w+0x1ffff)&~0xffffull;}
  else{r->depth=(d->flags&2)!=0;r->vf=dxf(d->fmt,r->depth);u32 us=3|4|((d->flags&1)?16:0)|(r->depth?32:0)|((d->flags&4)?8:0);u32 m=d->mips;if(!m){m=1;for(u32 k=d->w>d->h?d->w:d->h;k>1;k>>=1)m++;r->d.mips=m;}
   VkImageCreateInfo c={VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,0,(d->flags&4)&&!r->depth?8:0,VK_IMAGE_TYPE_2D,r->vf,{d->w,d->h,1},m,d->arr,1,VK_IMAGE_TILING_OPTIMAL,us};VK(vk_CreateImage(G,&c,0,&r->img));vk_GetImageMemoryRequirements(G,r->img,&q);ai.allocationSize=q.size;ai.memoryTypeIndex=memtyp(q.memoryTypeBits,1);VK(vk_AllocateMemory(G,&ai,0,&r->mem));VK(vk_BindImageMemory(G,r->img,r->mem,0));if(nneu<64)neu[nneu++]=r;}
@@ -142,20 +156,22 @@ static void gfx_vt(void){u8*m=FAKEMEM();memcpy(m,"MZ",2);*(u32*)(m+60)=0x80;memc
  // ffxDispatch: gewoehnlicher Anfang, damit das Plugin seinen Haken setzen kann
  static const u8 c[]={0x55,0x48,0x89,0xe5,0x48,0x83,0xec,0x20,0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xd0,0xc9,0xc3};u8*f=m+0x800;memcpy(f,c,sizeof c);void*z=ffx_ziel;memcpy(f+10,&z,8);ffx_fn=f;}
 static void gfx_init(VkDevice d,VkPhysicalDevice pd,PFN_vkGetDeviceProcAddr gp,PFN_vkGetPhysicalDeviceMemoryProperties mp){G=d;mgp=gp;mp(pd,&gmem);
+ say("[grafik] Speicher: %u Typen (h1=%u h2=%u h3=%u)\n",gmem.memoryTypeCount,memtyp(~0u,1),memtyp(~0u,6),memtyp(~0u,0xe));
  #define X(n) vk_##n=(PFN_vk##n)gp(d,"vk" #n);if(!vk_##n)say("[grafik] vk" #n " fehlt\n");
  VKF(X)
  #undef X
  dev=(obj){vt[oDEV],oDEV,1};for(int i=0;i<RING;i++){VkDescriptorPoolSize z[]={{0,256},{2,2048},{3,512},{4,512},{5,128},{6,512}};VkDescriptorPoolCreateInfo c={VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,0,0,192,6,z};VK(vk_CreateDescriptorPool(G,&c,0,&pool[i]));rdesc k={1,0,0,65536,1,1,1,0,1,0,1,0};konst[i]=mkres(&k,2);}
  rdesc t={3,0,0,1,1,1,1,10,1,0,0,4};null_t=mkres(&t,1);null_u=mkres(&t,1);}
 // ein Bild: das Plugin zeichnet auf cmd und nennt seine drei Ergebnisbilder
-static res*ffx_aus[3];static int ffx_neu;static res fremd[3];static list_ liste;
-static W u32 ffx_ziel(void*c,u8*h){for(int i=0;i<3;i++)ffx_aus[i]=*(res**)(h+0x18+48*i);ffx_neu=ffx_aus[0]!=&fremd[0];return 0;}
+static res*ffx_aus[3];static int ffx_neu;static res fremd[3];static VkImageView alt_vs[16][24];static int alt_n[16],alt_pos;static list_ liste;
+static W u32 ffx_ziel(void*c,u8*h){for(int i=0;i<3;i++)ffx_aus[i]=*(res**)(h+0x18+48*i);ffx_neu=ffx_aus[0]!=&fremd[0]&&(!ffx_aus[0]||!ffx_aus[0]->fremd);return 0;}
 // Das Tiefenbild des Spiels ist meist D32 mit Schablone. Als Farbbild angesprochen, schreibt die Kopie hinter das Bild und beschaedigt fremden Grafikspeicher.
 static u8 ffx_kopf[0x168];static int ffx_kopfda;
 static VkFormat tiefenart(VkImage im,u32 w,u32 h){static VkImage zi;static u32 zw,zh;static u64 zq;static VkFormat zf;VkMemoryRequirements q={0};vk_GetImageMemoryRequirements(G,im,&q);if(im==zi&&w==zw&&h==zh&&q.size==zq)return zf;u32 nutz=ffx_kopfda?*(u32*)(ffx_kopf+0x18+48+36):0;zi=im;zw=w;zh=h;zq=q.size;zf=q.size>=(u64)w*h*5?130:nutz&18?126:100;
  static int n;if(n++<6){say("[grafik] Tiefenbild %ux%u: %lu Bytes, Nutzung %x, also Format %d\n",w,h,q.size,nutz,zf);}return zf;}
-static void fremdes(int i,VkImage im,VkFormat f,u32 dxgi,u32 w,u32 h,int depth){res*r=&fremd[i];if(r->img!=im||r->vf!=f){r->nv=0;r->o=(obj){vt[oRES],oRES,1};r->img=im;r->vf=f;r->fremd=1;r->depth=depth;}r->d=(rdesc){3,0,0,w,h,1,1,dxgi,1,0,0,8};}
+static void fremdes(int i,VkImage im,VkFormat f,u32 dxgi,u32 w,u32 h,int depth){res*r=&fremd[i];int p=alt_pos;for(int v=0;v<r->nv;v++)if(r->vs[v]&&alt_n[p]<24)alt_vs[p][alt_n[p]++]=r->vs[v];r->nv=0;if(r->img!=im||r->vf!=f){r->o=(obj){vt[oRES],oRES,1};r->img=im;r->vf=f;r->fremd=1;r->depth=depth;}r->d=(rdesc){3,0,0,w,h,1,1,dxgi,1,0,0,8};}
+static void fremd_fegen(void){alt_pos=(alt_pos+1)&15;for(int v=0;v<alt_n[alt_pos];v++)vk_DestroyImageView(G,alt_vs[alt_pos][v],0);alt_n[alt_pos]=0;}
 static float gfx_fov=0.9f;static const u8*gfx_echt;
-static int gfx_bild(VkCommandBuffer cmd,u32 w,u32 h,float jx,float jy,float mx,float my){ring=(ring+1)%RING;vk_ResetDescriptorPool(G,pool[ring],0);kpos=0;bereit(cmd);memset(&liste,0,sizeof liste);liste.o=(obj){vt[oLIST],oLIST,1};liste.cmd=cmd;static u8 b[0x1b0];memset(b,0,sizeof b);*(u64*)b=0x10001;*(void**)(b+16)=&liste;static const u32 ff[]={4,0x1c,0x12};
+static int gfx_bild(VkCommandBuffer cmd,u32 w,u32 h,float jx,float jy,float mx,float my){ring=(ring+1)%RING;fremd_fegen();vk_ResetDescriptorPool(G,pool[ring],0);kpos=0;bereit(cmd);memset(&liste,0,sizeof liste);liste.o=(obj){vt[oLIST],oLIST,1};liste.cmd=cmd;static u8 b[0x1b0];memset(b,0,sizeof b);*(u64*)b=0x10001;*(void**)(b+16)=&liste;static const u32 ff[]={4,0x1c,0x12};
  for(int i=0;i<3;i++){u8*p=b+0x18+48*i;*(void**)p=&fremd[i];*(u32*)(p+8)=2;*(u32*)(p+12)=ff[i];*(u32*)(p+16)=fremd[i].d.w;*(u32*)(p+20)=fremd[i].d.h;*(u32*)(p+24)=1;*(u32*)(p+28)=1;*(u32*)(p+40)=4;}
  float*g=(float*)(b+0x168);g[0]=jx;g[1]=jy;g[2]=mx;g[3]=my;*(u32*)(b+0x178)=w;*(u32*)(b+0x17c)=h;*(float*)(b+0x1a4)=gfx_fov;if(gfx_echt&&*(u32*)(gfx_echt+16)==w&&*(u32*)(gfx_echt+20)==h)memcpy(b+0x168,gfx_echt,0x48);ffx_neu=0;((W u32(*)(void*,void*))ffx_fn)((void*)1,b);ende(&liste);if(nneu)bereit(cmd);bar(cmd);liste.cmd=0;return ffx_neu;}

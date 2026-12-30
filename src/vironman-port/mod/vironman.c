@@ -57,8 +57,9 @@ static W int mnat(void*c,u64 h,void*x){return vnat0(V->ctx,h,x);} static W int m
 static host mh={0x58,1,10,(void*)7,{mlog,mreg,mgut,mcap,mno,mno,mnat,mifc,mname}};
 #include "hilfe.h"
 #include "reaktor.h"
+#include "fall.h"
 #include "wagen.h"
-static pengvin_config_id_t rcfg;static int rda;
+static pengvin_config_id_t rcfg,fcfg;static int rda,fda;
 #define TSTIL 0
 #include "../../gemeinsam/tasten.h"
 static taktion ta[]={{"suit","Suit on / off","Anzug an / aus","ToggleSuit","ToggleSuit",0x4e,1<<11|1<<7,1},{"flight","Fly / land","Fliegen / landen","ToggleFlight","ToggleFlight",0x77,1<<10|1<<11,0},{"hud","Helmet display","Helmanzeige","ToggleHUD","ToggleHUD",0x76,0,0}};
@@ -103,7 +104,7 @@ static void starten(void){if(!access(marke,F_OK)){setze(0);stand=-1;hinweis(tdeu
  vise_plugin_info_v1 info;memset(&info,0,sizeof info);info.size=sizeof info;r=((W int(*)(void*,void*))(base+0xCC2D0))(&mh,&info);say("Start %d, Bild an %p",r,base);stand=r||!tick?-1:1;}
 static int bereitS;static volatile int drin,taktnr;
 static void vtick(void*u,double dt){if(!stand){if(__atomic_load_n(&bereitS,5)<120)return;u64 gs=0;syscall(SYS_arch_prctl,ARCH_GET_GS,&gs);if(!gs){static int z;if(!z++)say("Takt ohne Windows-Umgebung, Mod bleibt aus");stand=-1;return;}starten();return;}
- if(stand<0)return;static int nt;if(++nt==900)setze(0);taktnr++;seh_start(pvhol);{jmp_buf j;if(!_setjmp(j)){seh_rand(&j);seh_rein(1);drin=1;tick(tuser,dt);}seh_rein(0);seh_rand(0);drin=0;}reaktor(base,!rda||H->config.get_bool(H->config.ctx,rcfg));uhr+=dt;if(hwunsch){int w=hwunsch;hwunsch=0;hilfe_bauen(w);}if(gfxda==1&&ffx_fn&&*(u8*)ffx_fn==0x55&&uhr>naechste){naechste=uhr+1;((W void(*)(double))(base+0x83540))(uhr+1e6);if(*(u8*)ffx_fn!=0x55)say("Grafik verbunden");}}
+ if(stand<0)return;static int nt;if(++nt==900)setze(0);taktnr++;seh_start(pvhol);{jmp_buf j;if(!_setjmp(j)){seh_rand(&j);seh_rein(1);drin=1;tick(tuser,dt);}seh_rein(0);seh_rand(0);drin=0;}reaktor(base,!rda||H->config.get_bool(H->config.ctx,rcfg));fall_takt(base,!fda||H->config.get_bool(H->config.ctx,fcfg));uhr+=dt;if(hwunsch){int w=hwunsch;hwunsch=0;hilfe_bauen(w);}if(gfxda==1&&ffx_fn&&*(u8*)ffx_fn==0x55&&uhr>naechste){naechste=uhr+1;((W void(*)(double))(base+0x83540))(uhr+1e6);if(*(u8*)ffx_fn!=0x55)say("Grafik verbunden");}}
 __attribute__((visibility("hidden"))) int vm_init(const vise_host_api_v1*h,vise_plugin_info_v1*i){V=h;void**f=(void**)&h->log;vlog0=f[0];vcap0=f[3];vnat0=f[6];vifc0=f[7];vname0=f[8];if(i){i->size=sizeof*i;i->abi_major=1;i->abi_minor=10;i->name=(vise_str_view_t){"VIronMan (Port)",15};i->version=(vise_str_view_t){"0.3.0",5};i->author=(vise_str_view_t){"VIronMan",8};}vise_handle_t t;return h->register_tick(h->ctx,vtick,0,&t);}
 // ---- Bild
 static void kopie(VkCommandBuffer c,res*q,VkImage z,int tiefe){
@@ -180,5 +181,6 @@ __attribute__((visibility("default"))) bool pengvin_mod_entry(const pengvin_host
 #define U8(t) ((pengvin_utf8_t){(void*)t,sizeof t-1})
  polizei_melden("Police react to Iron Man","Polizei reagiert auf Iron Man","What the suit does counts as yours and can bring you a wanted level. Off: no wanted level while the suit is on.","Was der Anzug anrichtet, zaehlt als deine Tat und bringt Fahndungssterne. Aus: keine Sterne, solange der Anzug an ist.");
  if(H->config.register_bool){hcfg=H->config.register_bool(H->config.ctx,U8("show_keys"),U8("Show the keys"),U8("Lists the keys and buttons for a few seconds when the suit goes on."),true,0,0);hda=1;}if(H->config.register_bool){rcfg=H->config.register_bool(H->config.ctx,U8("pick_reactor"),U8("Pick the reactor every time"),U8("The suit needs the arc reactor picked in the weapon wheel each time. Off: once is enough, as in the original."),true,0,0);rda=1;}
+ if(H->config.register_bool){fcfg=H->config.register_bool(H->config.ctx,U8("reactor_fall"),U8("Calm fall with reactor"),U8("When wearing the arc reactor without the suit, fall calmly instead of flailing until you put the suit on."),true,0,0);fda=1;}
  if(H->config.register_button)H->config.register_button(H->config.ctx,U8("keys_now"),U8("Show the keys now"),U8(""),hknopf,0);
  {char p[640],s[640];snprintf(p,640,"%s/VIronMan.ini",mdir);snprintf(s,640,"%s/VIronMan-default.ini",mdir);behalten_holen(p,s);tmelden(p,"Controls - PC","Controls - Controller",ta,TN(ta),tw,TN(tw));tabgleich(ta,TN(ta),tw,TN(tw),1);}return true;}
