@@ -11,7 +11,7 @@ This port makes it run on Linux with [PengVIn](https://git.gtahub.st/pengvin-com
 
 ## Install
 
-1. Install VISE from the mod list in PengVIn.
+1. You need PengVIn 0.3.3 or newer. Install VISE from the mod list in PengVIn.
 2. Download the zip from [Releases](https://github.com/SilentProvider244/iron-man-pengvin/releases/latest) and unpack it into PengVIn's `mods` folder.
 3. Switch **Iron Man v2** on. If you have v1 (folder `iron-man`), switch it off: only one Iron Man at a time.
 
@@ -34,7 +34,7 @@ Open the weapon wheel, go to the slot with the binoculars and pick the **arc rea
 | Scanner | middle mouse button | R3 |
 | Helmet display | F7 | not set |
 
-Keys can be changed in the pause menu: PengVIn → Mods → Iron Man v2. Everything else is in `VIronMan.ini`.
+Keys can be changed in the pause menu: PengVIn → Mods → Iron Man v2. Everything else is in `VIronMan.ini` in the mod's folder, which the first start creates. Your settings survive an update.
 
 ## Settings of the port
 
