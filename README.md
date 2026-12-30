@@ -11,6 +11,10 @@ This port makes it run on Linux with [PengVIn](https://git.gtahub.st/pengvin-com
 
 ## Install
 
+**With one click:** in PengVIn open **Mods → Browse → Sources**, paste `github.com/SilentProvider244/iron-man-pengvin`, press **Add**, then **Install** the mod. PengVIn gets VISE too if it is missing. For all our mods at once use `github.com/SilentProvider244/pengvin-mods` instead (one of the two links is enough). If you unpacked the zip by hand before, remove that mod first.
+
+**By hand:**
+
 1. You need PengVIn 0.3.3 or newer. Install VISE from the mod list in PengVIn.
 2. Download the zip from [Releases](https://github.com/SilentProvider244/iron-man-pengvin/releases/latest) and unpack it into PengVIn's `mods` folder.
 3. Switch **Iron Man v2** on. If you have v1 (folder `iron-man`), switch it off: only one Iron Man at a time.
