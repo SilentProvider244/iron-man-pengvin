@@ -99,7 +99,7 @@ static int laden(void){
 static char marke[600];static void setze(int an){if(an){int f=open(marke,O_WRONLY|O_CREAT|O_CLOEXEC,0644);if(f>=0)close(f);}else unlink(marke);}
 static void hinweis(const char*t){say("%s",t);H->toast(H->ctx,(pengvin_utf8_t){(void*)t,strlen(t)},12000);}
 static volatile int gfxda,gezeichnet;static double uhr,naechste;
-static void starten(void){if(!access(marke,F_OK)){stand=-1;hinweis("VIronMan stays off: the game closed unexpectedly with it last time.");return;}setze(1);say("Plugin wird geladen");if(!laden()){stand=-1;return;}int r=((W int(*)(void*,u32,void*))(base+rd32(raw+rd32(raw+60)+24+16)))(base,1,0);say("DllMain %d",r);if(!r){stand=-1;return;}verketten();
+static void starten(void){if(!access(marke,F_OK)){setze(0);stand=-1;hinweis(tdeutsch()?"Iron Man bleibt dieses Mal aus: Das Spiel wurde zuletzt unerwartet beendet. Nach dem naechsten Neustart geht es wieder.":"Iron Man stays off this time: the game closed unexpectedly before. It works again after the next restart.");return;}setze(1);say("Plugin wird geladen");if(!laden()){stand=-1;return;}int r=((W int(*)(void*,u32,void*))(base+rd32(raw+rd32(raw+60)+24+16)))(base,1,0);say("DllMain %d",r);if(!r){stand=-1;return;}verketten();
  vise_plugin_info_v1 info;memset(&info,0,sizeof info);info.size=sizeof info;r=((W int(*)(void*,void*))(base+0xCC2D0))(&mh,&info);say("Start %d, Bild an %p",r,base);stand=r||!tick?-1:1;}
 static int bereitS;static volatile int drin,taktnr;
 static void vtick(void*u,double dt){if(!stand){if(__atomic_load_n(&bereitS,5)<120)return;u64 gs=0;syscall(SYS_arch_prctl,ARCH_GET_GS,&gs);if(!gs){static int z;if(!z++)say("Takt ohne Windows-Umgebung, Mod bleibt aus");stand=-1;return;}starten();return;}
