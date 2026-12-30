@@ -1,7 +1,7 @@
-name = "Iron Man (port)"
-version = "1.0.0-pengvin.4"
-author = "kiki & zdix"
-description = "Port of the Iron Man mod by kiki & zdix: Mark 85 suit with flight, repulsors, chest laser and missiles. Home or L3 + D-pad left."
-library = "libiron_man.so"
+name = "Iron Man v2 (VIronMan port)"
+version = "2.0.0-pengvin.1"
+author = "ApolloVulpez (port: SilentProvider244)"
+description = "Port of VIronMan by ApolloVulpez: the Mark 85 suit with flight, repulsors, laser, darts, rockets and helmet display. Pick the arc reactor in the weapon wheel, then N or R1 + D-pad down."
+library = "libvironman.so"
 requires = ["vise"]
 enabled = false

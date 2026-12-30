@@ -1,0 +1,19 @@
+#version 450
+// Helmanzeige einsammeln: 0 belegte Kacheln suchen, 1 auflisten, 2 dicht packen (vormultiplizierte Farben werden gewoehnliche).
+// Kacheln mit glattem Verlauf brauchen keine Bildpunkte, nur ihre vier Eckfarben.
+layout(local_size_x=8,local_size_y=8) in;
+layout(push_constant) uniform P{uint schritt;};
+layout(binding=0,rgba8) uniform readonly image2D bild;
+layout(binding=1,std430) buffer K{uint n,gx,gy,gz,fertig,glatt,r1,r2;uint marke[4096];uint kachel[2048];uint gk[2048];uvec4 ge[2048];};
+layout(binding=2,std430) writeonly buffer Z{uint pix[];};
+vec4 gew(vec4 c){float a=max(c.a,max(c.r,max(c.g,c.b)));return a>0.0?vec4(c.rgb/a,a):vec4(0);}
+void main(){ivec2 gr=imageSize(bild);uint tx=(uint(gr.x)+63u)/64u,ty=(uint(gr.y)+63u)/64u;
+ if(schritt==0u){ivec2 p=ivec2(gl_GlobalInvocationID.xy);if(any(greaterThanEqual(p,gr)))return;vec4 c=imageLoad(bild,p);uint m=0u;if(max(c.a,max(c.r,max(c.g,c.b)))>1.5/255.0)m=1u;
+  ivec2 o=(p/64)*64,q=min(o+64,gr-1);vec2 f=vec2(p-o)/64.0;vec4 s=mix(mix(gew(imageLoad(bild,o)),gew(imageLoad(bild,ivec2(q.x,o.y))),f.x),mix(gew(imageLoad(bild,ivec2(o.x,q.y))),gew(imageLoad(bild,q)),f.x),f.y);
+  vec4 g=gew(c);vec4 d=abs(vec4(g.rgb*g.a,g.a)-vec4(s.rgb*s.a,s.a));if(max(d.a,max(d.r,max(d.g,d.b)))>2.6/255.0)m|=2u;
+  if(m!=0u){uint k=uint(p.y)/64u*tx+uint(p.x)/64u;if((marke[k]&m)!=m)atomicOr(marke[k],m);}return;}
+ if(schritt==1u){if(gl_LocalInvocationIndex!=0u)return;uint a=0u,b=0u;for(uint k=0u;k<tx*ty;k++){uint t=(k%tx)|(k/tx)<<16;if((marke[k]&2u)!=0u){if(a<2048u)kachel[a++]=t;}else if(marke[k]!=0u&&b<2048u){ivec2 o=ivec2(k%tx,k/tx)*64,q=min(o+64,gr-1);gk[b]=t;ge[b]=uvec4(packUnorm4x8(gew(imageLoad(bild,o))),packUnorm4x8(gew(imageLoad(bild,ivec2(q.x,o.y)))),packUnorm4x8(gew(imageLoad(bild,ivec2(o.x,q.y)))),packUnorm4x8(gew(imageLoad(bild,q))));b++;}}n=a;glatt=b;gx=64u;gy=a;gz=1u;return;}
+ uint k=gl_WorkGroupID.y;uvec2 t=uvec2(kachel[k]&0xffffu,kachel[k]>>16),i=uvec2(gl_WorkGroupID.x&7u,gl_WorkGroupID.x>>3)*8u+gl_LocalInvocationID.xy;
+ ivec2 p=ivec2(t*64u+i);vec4 c=vec4(0);if(all(lessThan(p,gr)))c=gew(imageLoad(bild,p));
+ pix[((k>>5)*64u+i.y)*2048u+(k&31u)*64u+i.x]=packUnorm4x8(c);
+}

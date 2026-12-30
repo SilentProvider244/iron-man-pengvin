@@ -1,51 +1,67 @@
-# Iron Man for PengVIn (a port)
+# Iron Man v2 for PengVIn (a port of VIronMan)
 
-**This is a port, not our own mod.** The mod is **Iron Man and His Abilities by kiki & zdix**. By their notes, the suit is based on the Mark 85 by nsh3t and the sounds and pictures on IronmanV by JulioNIB, both made for GTA V. All credit goes to them.
+**This is a port, not our own mod.** The mod is **[VIronMan](https://github.com/ApolloVulpez/VIronMan) by ApolloVulpez**, version 0.3.0. The suit, the flight, the weapons, the helmet display and the sounds are all their work. All credit goes to them, and the port is published with their permission. If you like the mod, support the author: **[ApolloVulpez on Ko-fi](https://ko-fi.com/apollovulpez)**.
+
+This port makes it run on Linux with [PengVIn](https://git.gtahub.st/pengvin-community).
+
+- Original mod: https://github.com/ApolloVulpez/VIronMan
+- Original releases: https://github.com/ApolloVulpez/VIronMan/releases
+
+> v2 is based on a different mod than v1. The v1 releases (Iron Man and His Abilities by kiki & zdix) stay available under [Releases](https://github.com/SilentProvider244/iron-man-pengvin/releases).
 
 ## Install
 
-Download the zip from [Releases](https://github.com/SilentProvider244/iron-man-pengvin/releases), unpack it into PengVIn's `mods` folder and switch the mod on. VISE has to be installed too.
+1. Install VISE from the mod list in PengVIn.
+2. Download the zip from [Releases](https://github.com/SilentProvider244/iron-man-pengvin/releases/latest) and unpack it into PengVIn's `mods` folder.
+3. Switch **Iron Man v2** on. If you have v1 (folder `iron-man`), switch it off: only one Iron Man at a time.
+
+## Put the suit on
+
+Open the weapon wheel, go to the slot with the binoculars and pick the **arc reactor**. Then press **N**, or **R1 / RB + D-pad down**. The keys are shown on screen when the suit goes on.
 
 ## Controls
 
 | | Keyboard | Controller |
 |---|---|---|
-| Suit on / off | Home | L3 + D-pad left |
-| Take off | hold Space, or twice | hold Square / X |
-| Fly, turbo | WASD, Shift | left stick, L1 / LB |
-| Up, down and land | Space, Ctrl | Cross / A, Circle / B |
-| Aim, shoot | right, left mouse button | L2, R2 |
-| Punch on the ground | left mouse button without aiming | Circle / B |
-| Grab, then throw | E, left mouse button | R2, Circle / B |
-| Change weapon | B | L2 + R1, in flight R1 |
-| Chest laser | G or mouse wheel | Triangle / Y |
-| Missiles, Jericho | R, J | L2 + Square, L2 + D-pad down |
+| Suit on / off | N | RB + D-pad down |
+| Take off, stop flying | Space twice | A twice (classic layout: X twice) |
+| Flight on / off | F8 | LB + RB |
+| Up / down | Space / Ctrl | A / B (classic: X / B) |
+| Boost, overdrive, supersonic | Shift: hold, twice, three times | RT (classic: A), the same way |
+| Dodge in flight | A or D twice | left stick twice to the side |
+| Aim, fire | right, left mouse button | LT, RT |
+| Suit weapon wheel | hold Tab | hold LB |
+| Scanner | middle mouse button | R3 |
+| Helmet display | F7 | not set |
+
+Keys can be changed in the pause menu: PengVIn → Mods → Iron Man v2. Everything else is in `VIronMan.ini`.
+
+## Settings of the port
+
+- **Police react to Iron Man** (on by default): what the suit does counts as yours and can bring you a wanted level. Off: no wanted level while the suit is on.
+- **Pick the reactor every time** (on by default): the suit needs the reactor picked in the weapon wheel. Off: once is enough, as in the original.
+- **Show the keys** (on by default): lists the keys when the suit goes on.
 
 English and German, following the language of the game.
 
-**Police react to Iron Man** (Pause menu → PengVIn → Mods → Iron Man, on by default): your repulsors, laser, missiles and punches count as yours, so they can bring you a wanted level. Off, blasts have no culprit, as in the original.
+## What the port changes
 
-## Known problem
+- Runs the original plugin on Linux and draws the suit and the helmet display through PengVIn's own renderer.
+- The suit is on RB + D-pad down instead of L3 + R3, which the game uses for focus mode.
+- The suit does not go on inside a vehicle.
+- The settings above.
 
-The suit can turn black after a few seconds. Flying and the weapons still work. This is being looked into.
+The plugin itself (`VIronMan.asi`) is unchanged. Please report problems with the port [here](https://github.com/SilentProvider244/iron-man-pengvin/issues) and not to the author of the mod.
 
 > **This mod is designed to work on a NON-OFFICIAL port of GTA VI on PC.**
 > It may be unstable or not work properly.
 >
 > This mod contains no files belonging to Rockstar Games, no port or files required for a port, and no bypassing of anti-piracy protections.
 
-## What the port changes
-
-- Packed for PengVIn, with VISE loading the scripts, models and textures.
-- English and German texts instead of French, WASD instead of ZQSD.
-- The suit is on L3 + D-pad left instead of L3 + R3.
-- Blasts carry your name, so the police can react. There is a setting for it.
-- The help panel is moved so it is not covered.
-
 ## Credits and licence
 
-- **Iron Man and His Abilities** by kiki & zdix: the mod itself, `scripts/` and `mods/`.
-- **Mark 85** by nsh3t and **IronmanV** by JulioNIB (GTA V), as named by the authors.
-- **Port:** SilentProvider244. The port's own files (`src/`, `build.sh`) are GPL-3.0-or-later, see [LICENSE](LICENSE); `crates/vise-bridge` belongs to VISE ([MIT](LICENSE-VISE.txt)).
+- **[VIronMan](https://github.com/ApolloVulpez/VIronMan)** by **ApolloVulpez**: the mod itself. Copyright (c) 2026 ApolloVulpez, all rights reserved, [their licence](https://github.com/ApolloVulpez/VIronMan/blob/main/LICENSE). Included with the author's permission; ask them before you share it anywhere else.
+- **Port:** SilentProvider244. The port layer (`src/`) is under the MIT License, see [LICENSE](LICENSE).
+- `vise.h` belongs to VISE ([MIT](LICENSE-VISE.txt)), `pengvin_mod.h` to PengVIn (MIT).
 
 Not affiliated with or endorsed by Marvel, Rockstar Games or Take-Two Interactive.
