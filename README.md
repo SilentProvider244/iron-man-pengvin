@@ -60,7 +60,7 @@ The plugin itself (`VIronMan.asi`) is unchanged. Please report problems with the
 
 ## Credits and licence
 
-- **[VIronMan](https://github.com/ApolloVulpez/VIronMan)** by **ApolloVulpez**: the mod itself. Copyright (c) 2026 ApolloVulpez, all rights reserved, [their licence](https://github.com/ApolloVulpez/VIronMan/blob/main/LICENSE). Included with the author's permission; ask them before you share it anywhere else.
+- **[VIronMan](https://github.com/ApolloVulpez/VIronMan)** by **ApolloVulpez**: the mod itself. Copyright (c) 2026 ApolloVulpez, all rights reserved, [their licence](LICENSE-VIronMan.txt). Included with the author's permission; ask them before you share it anywhere else.
 - **Port:** SilentProvider244. The port layer (`src/`) is under the MIT License, see [LICENSE](LICENSE).
 - `vise.h` belongs to VISE ([MIT](LICENSE-VISE.txt)), `pengvin_mod.h` to PengVIn (MIT).
 

@@ -22,8 +22,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-This licence does NOT cover the mod itself. VIronMan (VIronMan.asi, VIronMan.ini,
-VIronMan.ttpf, and the shaders in spv/, which are converted from it) is
+This licence does NOT cover the mod itself. VIronMan (VIronMan.asi,
+VIronMan-default.ini, VIronMan.ttpf, and the shaders in spv/, which are converted from it) is
 Copyright (c) 2026 ApolloVulpez, all rights reserved, and is included in the
-release with the author's permission. Its terms:
+release with the author's permission. Its terms are in
+LICENSE-VIronMan.txt and here:
 https://github.com/ApolloVulpez/VIronMan/blob/main/LICENSE
