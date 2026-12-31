@@ -1,6 +1,6 @@
 # Iron Man v2 for PengVIn (a port of VIronMan)
 
-**This is a port, not our own mod.** The mod is **[VIronMan](https://github.com/ApolloVulpez/VIronMan) by ApolloVulpez**, version 0.3.0. The suit, the flight, the weapons, the helmet display and the sounds are all their work. All credit goes to them, and the port is published with their permission. If you like the mod, support the author: **[ApolloVulpez on Ko-fi](https://ko-fi.com/apollovulpez)**.
+**This is a port, not our own mod.** The mod is **[VIronMan](https://github.com/ApolloVulpez/VIronMan) by ApolloVulpez**, version 0.3.1. The suit, the flight, the weapons, the helmet display and the sounds are all their work. All credit goes to them, and the port is published with their permission. If you like the mod, support the author: **[ApolloVulpez on Ko-fi](https://ko-fi.com/apollovulpez)**.
 
 This port makes it run on Linux with [PengVIn](https://git.gtahub.st/pengvin-community).
 
@@ -36,6 +36,7 @@ Open the weapon wheel, go to the slot with the binoculars and pick the **arc rea
 | Aim, fire | right, left mouse button | LT, RT |
 | Suit weapon wheel | hold Tab | hold LB |
 | Scanner | middle mouse button | R3 |
+| Faceplate off, then the helmet, then closed again | B | RB + L3 |
 | Helmet display | F7 | not set |
 
 Keys can be changed in the pause menu: PengVIn → Mods → Iron Man v2. Everything else is in `VIronMan.ini` in the mod's folder, which the first start creates. Your settings survive an update.

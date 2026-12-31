@@ -1,5 +1,6 @@
 // Eigener Testlader: startet ein VISE-Windows-Plugin unter Linux, ausserhalb des Spiels.
 #define _GNU_SOURCE
+#include "../mod/adressen.h"
 #include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
@@ -196,12 +197,12 @@ static u64 unroll(ctx*c,u8**scope,u32*frva){u32 rva=c->ip-(u64)base;u8*e=rfunc(r
 static int nfang;
 static void onsig(int s,siginfo_t*si,void*uc){ucontext_t*u=uc;greg_t*g=u->uc_mcontext.gregs;ctx c;for(int i=0;i<16;i++)c.r[i]=g[gr[i]];c.ip=g[REG_RIP];memcpy(c.x,u->uc_mcontext.fpregs->_xmm,256);
  u32 code=s==SIGSEGV?0xc0000005:s==SIGILL?0xc000001d:0x80000003;
- if(c.ip-(u64)base>=0x103000){/* Fehler in unserem Ersatz: hoch bis zum Plugin geht hier nicht */}
- else for(int k=0;k<40&&c.ip-(u64)base<0x103000;k++){ctx vor=c;u8*sc;u32 fr=0;u32 rva=c.ip-(u64)base-(k?1:0);ctx cc=c;u64 fb=unroll(&c,&sc,&fr);
-  if(sc){u32 n=rd32(sc);if(n&&n<64)for(u32 i=0;i<n;i++){u32*e=(u32*)(sc+4+16*i);if(!(e[0]<e[1]&&e[1]<0x103000&&e[0]>=fr&&e[0]<fr+0x20000&&e[3]<0x103000))break;if(rva<e[0]||rva>=e[1]||!e[3])continue;
+ if(c.ip-(u64)base>=T_TEXTENDE){/* Fehler in unserem Ersatz: hoch bis zum Plugin geht hier nicht */}
+ else for(int k=0;k<40&&c.ip-(u64)base<T_TEXTENDE;k++){ctx vor=c;u8*sc;u32 fr=0;u32 rva=c.ip-(u64)base-(k?1:0);ctx cc=c;u64 fb=unroll(&c,&sc,&fr);
+  if(sc){u32 n=rd32(sc);if(n&&n<64)for(u32 i=0;i<n;i++){u32*e=(u32*)(sc+4+16*i);if(!(e[0]<e[1]&&e[1]<T_TEXTENDE&&e[0]>=fr&&e[0]<fr+0x20000&&e[3]<T_TEXTENDE))break;if(rva<e[0]||rva>=e[1]||!e[3])continue;
     int ok=1;if(e[2]!=1){struct{u32 code,fl;void*rec,*ad;u32 np,p;u64 inf[15];}er={code,0,0,(void*)g[REG_RIP],2,0,{0,(u64)si->si_addr}};static u8 cr[1232] __attribute__((aligned(16)));memset(cr,0,1232);*(u64*)(cr+0xf8)=g[REG_RIP];void*ep[2]={&er,cr};ok=((W int(*)(void*,u64))(base+e[2]))(ep,fb);}
     if(ok!=1)continue;for(int j=0;j<16;j++)g[gr[j]]=vor.r[j];memcpy(&u->uc_mcontext.fpregs->_xmm[6],&vor.x[12],160);g[REG_RAX]=code;g[REG_RIP]=(u64)base+e[3];if(nfang++<6)say("[lader] Fehler bei +%lx (Adresse %p) wie unter Windows abgefangen\n",rva,si->si_addr);return;}}}
- u64 ip=g[REG_RIP];say("[lader] SIGNAL %d bei %lx (+%lx) Adresse %p\n",s,ip,ip-(u64)base,si->si_addr);u64*sp=(u64*)g[REG_RSP];for(int i=0,k=0;i<400&&k<14;i++)if(sp[i]>(u64)base&&sp[i]<(u64)base+0x103000){say("   +%lx",sp[i]-(u64)base);k++;}say("\n");_exit(5);}
+ u64 ip=g[REG_RIP];say("[lader] SIGNAL %d bei %lx (+%lx) Adresse %p\n",s,ip,ip-(u64)base,si->si_addr);u64*sp=(u64*)g[REG_RSP];for(int i=0,k=0;i<400&&k<14;i++)if(sp[i]>(u64)base&&sp[i]<(u64)base+T_TEXTENDE){say("   +%lx",sp[i]-(u64)base);k++;}say("\n");_exit(5);}
 #include "grafik.h"
 #ifndef ALS_MOD
 #include "bildtest.h"
@@ -231,10 +232,10 @@ int main(int ac,char**av){
  thread_env();gfx_vt();
  int r=((W int(*)(void*,u32,void*))(base+rd32(op+16)))(base,1,0);say("[lader] DllMain -> %d\n",r);
  host h={0x58,1,10,(void*)7,{vlog,vreg,vno,vcap,vno,vno,vnat,vno,vno}};u8 info[64]={0};
- r=((W int(*)(void*,void*))(base+0xCC2D0))(&h,info);say("[lader] vise_plugin_init -> %d\n",r);if(r)return r;
+ r=((W int(*)(void*,void*))(base+A_INIT))(&h,info);say("[lader] vise_plugin_init -> %d\n",r);if(r)return r;
  if(ac>4)test_geraet();
  int n=ac>3?atoi(av[3]):300;for(int i=0;i<n;i++){tick(tuser,0.016);usleep(16000);}
- if(ac>4)((W void(*)(double))(base+0x83540))(1e6);
+ if(ac>4)((W void(*)(double))(base+A_TAKT))(1e6);
  if(ac>4)test_bild(av[4],atoi(av[5]),atoi(av[6]));
  say("[lader] %d Ticks ueberstanden, %d verschiedene Spielbefehle\n",n,nnat);_exit(0);}
 

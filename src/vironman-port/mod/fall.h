@@ -8,9 +8,9 @@ static int inluft;
 static void fall_takt(u8*b,int an){
  static u64 f0,f1;static int gesetzt,haltung,z;static double naechst;
  vise_native_ctx_v1 x={sizeof x};if(vnat0(V->ctx,0x6471f11ff69d8a77,&x)||x.return_count<2||!(x.returns[0]|x.returns[1])){gesetzt=haltung=inluft=0;return;}
- u64 p0=x.returns[0],p1=x.returns[1];int anzug=b[0x3955d4]||*(int*)(b+0x3955d8);inluft=fja(0xb68dff497791c813,p0,p1,0);
+ u64 p0=x.returns[0],p1=x.returns[1];int anzug=b[A_ANZUG]||*(int*)(b+A_UEBERGANG);inluft=fja(0xb68dff497791c813,p0,p1,0);
  if(gesetzt&&(p0!=f0||p1!=f1)){fschwelle(f0,f1,15);gesetzt=0;} // andere Figur: die alte faellt wieder wie immer
- int soll=an&&(b[0x3955d3]||anzug||(gesetzt&&inluft));
+ int soll=an&&(b[A_REAKTOR]||anzug||(gesetzt&&inluft));
  if(!soll){if(gesetzt){fschwelle(p0,p1,15);gesetzt=0;}haltung=0;return;}
  double j=jetztS();if(!gesetzt||j>naechst){naechst=j+0.5;fschwelle(p0,p1,-1);f0=p0;f1=p1;if(!gesetzt&&z++<3)say("Ruhiger Fall: Panikfall des Spiels aus");gesetzt=1;}
  // Haltung wie beim Fallschirmsprung, nur bei tiefen Stuerzen und solange das Plugin nicht selbst fliegt

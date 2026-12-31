@@ -44,13 +44,13 @@ static void zeit(VkCommandBuffer c,int i){if(!zpool){zts=(void*)vkGetDeviceProcA
 static void schritt(VkCommandBuffer c,u32 s){vk_CmdPushConstants(c,hpl,0x20,0,4,&s);}
 // zeichnet die Anzeige auf cmd; w und h sind die Groesse der Einblendung
 static void hud_bild(VkCommandBuffer c,u32 w,u32 h){
- if(hudaus||!hudda||w<640||h<360||w>8192||h>8192||base[0x24fcf4])return;w&=~1u;h&=~1u;while(w>3840||h>2160){w=w*3/4;h=h*3/4;}
+ if(hudaus||!hudda||w<640||h<360||w>8192||h>8192||base[A_HUDAUS])return;w&=~1u;h&=~1u;while(w>3840||h>2160){w=w*3/4;h=h*3/4;}
  if((!hudbild||w!=hudw||h!=hudh)&&!hud_init(w,h)){hudaus=1;say("Helmanzeige nicht verfuegbar");return;}
  int i=-1;for(int k=1;k<=PLAETZE;k++){int j=(hudnr+k)%PLAETZE;if(j!=hudliest&&j!=hudneu){i=j;break;}}if(i<0)return;if(platz[i].nr&&((volatile u32*)platz[i].k->map)[4]!=platz[i].nr&&hudnr-platz[i].nr<8)return;
- int64_t*schloss=(int64_t*)(base+0x24fd18);if(!TryAcquireSRWLockExclusive_(schloss))return;
+ int64_t*schloss=(int64_t*)(base+A_HUDSCHLOSS);if(!TryAcquireSRWLockExclusive_(schloss))return;
  bereit(c);zeit(c,0);VkClearColorValue null={0};VkImageSubresourceRange r={1,0,1,0,1};vk_CmdClearColorImage(c,hudbild->img,1,&null,1,&r);bar(c);zeit(c,1);
- *(u64*)(base+0x24fce0)=(u64)&schlangenzeiger-(u64)&kette;*(u64*)(base+0x3b8ba8)=0;base[0x203778]=1;hudcmd=c;int v=hudzieh;((W void(*)(void*))(base+0x914d0))(&kette);hudcmd=0;__atomic_store_n(schloss,0,5);bar(c);zeit(c,2);
- hudzeit=jetztS();if(base[0x24fcf4]){hudaus=1;say("Helmanzeige: Plugin hat abgeschaltet");}if(v==hudzieh){hudziehen=0;hudneu=-1;return;}
+ *(u64*)(base+A_HUDKETTE)=(u64)&schlangenzeiger-(u64)&kette;*(u64*)(base+A_HUDWARTEN)=0;base[A_HUDBEREIT]=1;hudcmd=c;int v=hudzieh;((W void(*)(void*))(base+A_HUDZEICHNEN))(&kette);hudcmd=0;__atomic_store_n(schloss,0,5);bar(c);zeit(c,2);
+ hudzeit=jetztS();if(base[A_HUDAUS]){hudaus=1;say("Helmanzeige: Plugin hat abgeschaltet");}if(v==hudzieh){hudziehen=0;hudneu=-1;return;}
  u32 nr=++hudnr;if(!nr)nr=hudnr=1;platz[i].nr=nr;platz[i].w=w;platz[i].h=h;u32 st=hudstueck;if(st>STREIFEN)st=STREIFEN;platz[i].kopiert=st;res*k=platz[i].k;
  vk_CmdFillBuffer(c,kkarte->buf,0,KW_ST*4,0);vk_CmdFillBuffer(c,kkarte->buf,KW_SU*4,4096,0);bar(c);vk_CmdBindPipeline(c,1,hpipe);vk_CmdBindDescriptorSets(c,1,hpl,0,1,&hds,0,0);
  schritt(c,0);vk_CmdDispatch(c,(w+7)/8,(h+7)/8,1);bar(c);zeit(c,3);schritt(c,1);vk_CmdDispatch(c,STREIFEN/64,1,1);bar(c);zeit(c,4);schritt(c,2);vk_CmdDispatchIndirect(c,kkarte->buf,4);bar(c);zeit(c,5);
