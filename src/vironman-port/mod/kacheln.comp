@@ -1,19 +1,27 @@
 #version 450
-// Helmanzeige einsammeln: 0 belegte Kacheln suchen, 1 auflisten, 2 dicht packen (vormultiplizierte Farben werden gewoehnliche).
-// Kacheln mit glattem Verlauf brauchen keine Bildpunkte, nur ihre vier Eckfarben.
+// Helmanzeige einsammeln, alles im Grafikspeicher: 0 belegte Kacheln (64x64) suchen, 1 auflisten, 2 Streifen (256x64) dicht packen
+// (vormultiplizierte Farben werden gewoehnliche) und je Streifen eine Pruefsumme bilden. Glatte Verlaeufe brauchen nur vier Eckfarben.
 layout(local_size_x=8,local_size_y=8) in;
 layout(push_constant) uniform P{uint schritt;};
 layout(binding=0,rgba8) uniform readonly image2D bild;
-layout(binding=1,std430) buffer K{uint n,gx,gy,gz,fertig,glatt,r1,r2;uint marke[4096];uint kachel[2048];uint gk[2048];uvec4 ge[2048];};
+layout(binding=1,std430) buffer K{uint n,gx,gy,gz,fertig,glatt,r1,r2;uint marke[4096];uint streifen[512];uint gk[2048];uvec4 ge[2048];uint summe[1024];};
 layout(binding=2,std430) writeonly buffer Z{uint pix[];};
+shared uint s1,s2,merk;shared vec4 ecke[4];
 vec4 gew(vec4 c){float a=max(c.a,max(c.r,max(c.g,c.b)));return a>0.0?vec4(c.rgb/a,a):vec4(0);}
-void main(){ivec2 gr=imageSize(bild);uint tx=(uint(gr.x)+63u)/64u,ty=(uint(gr.y)+63u)/64u;
- if(schritt==0u){ivec2 p=ivec2(gl_GlobalInvocationID.xy);if(any(greaterThanEqual(p,gr)))return;vec4 c=imageLoad(bild,p);uint m=0u;if(max(c.a,max(c.r,max(c.g,c.b)))>1.5/255.0)m=1u;
-  ivec2 o=(p/64)*64,q=min(o+64,gr-1);vec2 f=vec2(p-o)/64.0;vec4 s=mix(mix(gew(imageLoad(bild,o)),gew(imageLoad(bild,ivec2(q.x,o.y))),f.x),mix(gew(imageLoad(bild,ivec2(o.x,q.y))),gew(imageLoad(bild,q)),f.x),f.y);
-  vec4 g=gew(c);vec4 d=abs(vec4(g.rgb*g.a,g.a)-vec4(s.rgb*s.a,s.a));if(max(d.a,max(d.r,max(d.g,d.b)))>2.6/255.0)m|=2u;
-  if(m!=0u){uint k=uint(p.y)/64u*tx+uint(p.x)/64u;if((marke[k]&m)!=m)atomicOr(marke[k],m);}return;}
- if(schritt==1u){if(gl_LocalInvocationIndex!=0u)return;uint a=0u,b=0u;for(uint k=0u;k<tx*ty;k++){uint t=(k%tx)|(k/tx)<<16;if((marke[k]&2u)!=0u){if(a<2048u)kachel[a++]=t;}else if(marke[k]!=0u&&b<2048u){ivec2 o=ivec2(k%tx,k/tx)*64,q=min(o+64,gr-1);gk[b]=t;ge[b]=uvec4(packUnorm4x8(gew(imageLoad(bild,o))),packUnorm4x8(gew(imageLoad(bild,ivec2(q.x,o.y)))),packUnorm4x8(gew(imageLoad(bild,ivec2(o.x,q.y)))),packUnorm4x8(gew(imageLoad(bild,q))));b++;}}n=a;glatt=b;gx=64u;gy=a;gz=1u;return;}
- uint k=gl_WorkGroupID.y;uvec2 t=uvec2(kachel[k]&0xffffu,kachel[k]>>16),i=uvec2(gl_WorkGroupID.x&7u,gl_WorkGroupID.x>>3)*8u+gl_LocalInvocationID.xy;
- ivec2 p=ivec2(t*64u+i);vec4 c=vec4(0);if(all(lessThan(p,gr)))c=gew(imageLoad(bild,p));
- pix[((k>>5)*64u+i.y)*2048u+(k&31u)*64u+i.x]=packUnorm4x8(c);
+void main(){ivec2 gr=imageSize(bild);uint tx=(uint(gr.x)+63u)/64u,ty=(uint(gr.y)+63u)/64u,sx=(tx+3u)/4u;
+ // 0: jede 8x8-Gruppe liegt ganz in einer Kachel; Ecken und Merker einmal je Gruppe statt je Bildpunkt
+ if(schritt==0u){uint li=gl_LocalInvocationIndex;ivec2 p=ivec2(gl_GlobalInvocationID.xy),o=ivec2(gl_WorkGroupID.xy/8u)*64,q=min(o+64,gr-1);if(li==0u)merk=0u;if(li<4u)ecke[li]=gew(imageLoad(bild,ivec2((li&1u)!=0u?q.x:o.x,(li&2u)!=0u?q.y:o.y)));barrier();
+  if(all(lessThan(p,gr))){vec4 c=imageLoad(bild,p);uint m=0u;if(max(c.a,max(c.r,max(c.g,c.b)))>1.5/255.0)m=1u;vec2 f=vec2(p-o)/64.0;vec4 s=mix(mix(ecke[0],ecke[1],f.x),mix(ecke[2],ecke[3],f.x),f.y);
+   vec4 g=gew(c);vec4 d=abs(vec4(g.rgb*g.a,g.a)-vec4(s.rgb*s.a,s.a));if(max(d.a,max(d.r,max(d.g,d.b)))>2.6/255.0)m|=2u;if(m!=0u)atomicOr(merk,m);}
+  barrier();if(li==0u&&merk!=0u)atomicOr(marke[gl_WorkGroupID.y/8u*tx+gl_WorkGroupID.x/8u],merk);return;}
+ // 1: ein Faden je Streifen, Reihenfolge egal, weil die Mod die Plaetze nach dem Ort vergibt
+ if(schritt==1u){uint k=gl_WorkGroupID.x*64u+gl_LocalInvocationIndex;if(k==0u){gx=256u;gz=1u;}if(k>=sx*ty)return;uint y=k/sx,s=k%sx,e=min(s*4u+4u,tx),m=0u;for(uint x=s*4u;x<e;x++)m|=marke[y*tx+x];
+  if((m&2u)!=0u){uint a=atomicAdd(n,1u);if(a<512u){streifen[a]=s|y<<16;atomicAdd(gy,1u);}}
+  else if(m!=0u)for(uint x=s*4u;x<e;x++)if(marke[y*tx+x]!=0u){uint b=atomicAdd(glatt,1u);if(b>=2048u)return;ivec2 o=ivec2(x,y)*64,q=min(o+64,gr-1);gk[b]=x|y<<16;ge[b]=uvec4(packUnorm4x8(gew(imageLoad(bild,o))),packUnorm4x8(gew(imageLoad(bild,ivec2(q.x,o.y)))),packUnorm4x8(gew(imageLoad(bild,ivec2(o.x,q.y)))),packUnorm4x8(gew(imageLoad(bild,q))));}
+  return;}
+ if(gl_LocalInvocationIndex==0u){s1=0u;s2=0u;}barrier();
+ uint k=gl_WorkGroupID.y;uvec2 t=uvec2(streifen[k]&0xffffu,streifen[k]>>16),i=uvec2(gl_WorkGroupID.x&31u,gl_WorkGroupID.x>>5)*8u+gl_LocalInvocationID.xy;
+ ivec2 p=ivec2(t*uvec2(256u,64u)+i);vec4 c=vec4(0);if(all(lessThan(p,gr)))c=gew(imageLoad(bild,p));
+ uint w=packUnorm4x8(c),o=i.y*256u+i.x;pix[k*16384u+o]=w;atomicAdd(s1,w*(2u*o+1u));atomicAdd(s2,((w^(o*0x9E3779B9u))*0x85EBCA6Bu)>>7);
+ barrier();if(gl_LocalInvocationIndex==0u){atomicAdd(summe[2u*k],s1);atomicAdd(summe[2u*k+1u],s2);}
 }

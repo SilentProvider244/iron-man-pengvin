@@ -1,5 +1,5 @@
 name = "Iron Man v2 (VIronMan port)"
-version = "2.0.0-pengvin.6"
+version = "2.0.0-pengvin.7"
 author = "ApolloVulpez (port: SilentProvider244)"
 description = "Port of VIronMan by ApolloVulpez: the Mark 85 suit with flight, repulsors, laser, darts, rockets and helmet display. Pick the arc reactor in the weapon wheel, then N or R1 + D-pad down."
 library = "libvironman.so"

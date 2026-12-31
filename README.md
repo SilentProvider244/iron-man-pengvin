@@ -21,7 +21,7 @@ This port makes it run on Linux with [PengVIn](https://git.gtahub.st/pengvin-com
 
 ## Put the suit on
 
-Open the weapon wheel, go to the slot with the binoculars and pick the **arc reactor**. Then press **N**, or **R1 / RB + D-pad down**. The keys are shown on screen when the suit goes on.
+Open the weapon wheel, go to the slot with the binoculars and pick the **arc reactor**. Then press **N**, or **R1 / RB + D-pad down**. The keys are shown on screen once after each game start.
 
 ## Controls
 
@@ -44,7 +44,9 @@ Keys can be changed in the pause menu: PengVIn → Mods → Iron Man v2. Everyth
 
 - **Police react to Iron Man** (on by default): what the suit does counts as yours and can bring you a wanted level. Off: no wanted level while the suit is on.
 - **Pick the reactor every time** (on by default): the suit needs the reactor picked in the weapon wheel. Off: once is enough, as in the original.
-- **Show the keys** (on by default): lists the keys when the suit goes on.
+- **Show the keys** (on by default): lists the keys once after each game start.
+- **Calm fall with reactor** (on by default): with the arc reactor on your chest you fall calmly instead of flailing, without a parachute.
+- **Wider view in flight** (12 degrees by default, 0 to 35): makes the suit look farther away while flying. 0 is the original view.
 
 English and German, following the language of the game.
 

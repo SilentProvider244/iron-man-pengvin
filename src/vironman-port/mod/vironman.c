@@ -58,6 +58,7 @@ static host mh={0x58,1,10,(void*)7,{mlog,mreg,mgut,mcap,mno,mno,mnat,mifc,mname}
 #include "hilfe.h"
 #include "reaktor.h"
 #include "fall.h"
+#include "kamera.h"
 #include "wagen.h"
 static pengvin_config_id_t rcfg,fcfg;static int rda,fda;
 #define TSTIL 0
@@ -104,13 +105,13 @@ static void starten(void){if(!access(marke,F_OK)){setze(0);stand=-1;hinweis(tdeu
  vise_plugin_info_v1 info;memset(&info,0,sizeof info);info.size=sizeof info;r=((W int(*)(void*,void*))(base+0xCC2D0))(&mh,&info);say("Start %d, Bild an %p",r,base);stand=r||!tick?-1:1;}
 static int bereitS;static volatile int drin,taktnr;
 static void vtick(void*u,double dt){if(!stand){if(__atomic_load_n(&bereitS,5)<120)return;u64 gs=0;syscall(SYS_arch_prctl,ARCH_GET_GS,&gs);if(!gs){static int z;if(!z++)say("Takt ohne Windows-Umgebung, Mod bleibt aus");stand=-1;return;}starten();return;}
- if(stand<0)return;static int nt;if(++nt==900)setze(0);taktnr++;seh_start(pvhol);{jmp_buf j;if(!_setjmp(j)){seh_rand(&j);seh_rein(1);drin=1;tick(tuser,dt);}seh_rein(0);seh_rand(0);drin=0;}reaktor(base,!rda||H->config.get_bool(H->config.ctx,rcfg));fall_takt(base,!fda||H->config.get_bool(H->config.ctx,fcfg));uhr+=dt;if(hwunsch){int w=hwunsch;hwunsch=0;hilfe_bauen(w);}if(gfxda==1&&ffx_fn&&*(u8*)ffx_fn==0x55&&uhr>naechste){naechste=uhr+1;((W void(*)(double))(base+0x83540))(uhr+1e6);if(*(u8*)ffx_fn!=0x55)say("Grafik verbunden");}}
+ if(stand<0)return;static int nt;if(++nt==900)setze(0);taktnr++;seh_start(pvhol);{jmp_buf j;if(!_setjmp(j)){seh_rand(&j);seh_rein(1);drin=1;tick(tuser,dt);}seh_rein(0);seh_rand(0);drin=0;}reaktor(base,!rda||H->config.get_bool(H->config.ctx,rcfg));fall_takt(base,!fda||H->config.get_bool(H->config.ctx,fcfg));kam_takt(base,dt);hilfe_takt();uhr+=dt;if(hwunsch){int w=hwunsch;hwunsch=0;hilfe_bauen(w);}if(gfxda==1&&ffx_fn&&*(u8*)ffx_fn==0x55&&uhr>naechste){naechste=uhr+1;((W void(*)(double))(base+0x83540))(uhr+1e6);if(*(u8*)ffx_fn!=0x55)say("Grafik verbunden");}}
 __attribute__((visibility("hidden"))) int vm_init(const vise_host_api_v1*h,vise_plugin_info_v1*i){V=h;void**f=(void**)&h->log;vlog0=f[0];vcap0=f[3];vnat0=f[6];vifc0=f[7];vname0=f[8];if(i){i->size=sizeof*i;i->abi_major=1;i->abi_minor=10;i->name=(vise_str_view_t){"VIronMan (Port)",15};i->version=(vise_str_view_t){"0.3.0",5};i->author=(vise_str_view_t){"VIronMan",8};}vise_handle_t t;return h->register_tick(h->ctx,vtick,0,&t);}
 // ---- Bild
 static void kopie(VkCommandBuffer c,res*q,VkImage z,int tiefe){
  if(tiefe){static res*zw;u64 n=q->d.w*q->d.h*4;if(!zw||zw->size<n){rdesc d={1,0,0,n,1,1,1,0,1,0,1,0};zw=mkres(&d,1);}if(!zw||!zw->buf||gfehler)return;VkBufferImageCopy k={0,0,0,{1,0,0,1},{0},{q->d.w,q->d.h,1}};vk_CmdCopyImageToBuffer(c,q->img,1,zw->buf,1,&k);bar(c);k.imageSubresource.aspectMask=2;vk_CmdCopyBufferToImage(c,zw->buf,z,1,1,&k);return;}
  VkImageCopy k={{1,0,0,1},{0},{1,0,0,1},{0},{q->d.w,q->d.h,1}};vk_CmdCopyImage(c,q->img,1,z,1,1,&k);}
-static volatile u32 ebr,eho;
+static volatile u32 ebr,eho,hudhoch;
 #ifdef MESSEN
 // Messfassung: jeden Zeichenschritt einzeln, dazwischen Pause, danach Schluss. Uhrzeiten passen zum Kernel-Protokoll.
 static int mphase=-1;static double mstart;
@@ -155,20 +156,27 @@ static bool maus(uintptr_t u,uint8_t b,int32_t dx,int32_t dy,int32_t r){tasten[1
  // Waffenrad: das Plugin will die rohe Mausbewegung und verschluckt sie, solange es offen ist
  if(stand!=1||!base[0x3c0df4])return false;if(dx|dy){static u8 q;u8 p[48]={0};*(u32*)(p+4)=48;*(int*)(p+0x24)=dx;*(int*)(p+0x28)=dy;((W void(*)(void*,void*))(base+0xa2350))(p,&q);}return true;}
 // Helmanzeige in PengVIns Einblendung legen
-static void einbl(uintptr_t u,const pengvin_overlay_t*o){if(!o||stand!=1||!o->draw_mesh||!o->canvas_update_rect)return;ebr=o->width;eho=o->height;hilfe_zeichnen(o);
+static void einbl(uintptr_t u,const pengvin_overlay_t*o){if(!o||stand!=1||!o->draw_mesh||!o->canvas_update_rect||!o->canvas_draw||!o->push_clip)return;ebr=o->width;eho=o->height;hilfe_zeichnen(o);
 #ifdef MESSEN
  if(o->text&&o->measure){char b[120];int g=MRUNDEN*6*MDAUER,z=mzeit;if(z>=g)snprintf(b,120,"%s",hdeutsch()?"Messung fertig, du kannst das Spiel schliessen":"Measurement done");else snprintf(b,120,"Messung %d:%02d / %d:%02d%s",z/60,z%60,g/60,g%60,msuch?"  -  Anzug anlegen":"");htext(o,b,30*o->height/1080.f,20*o->height/1080.f,20*o->height/1080.f,1,0.85f,0.4f,1,0);}
 #endif
  if(hudaus||!hudziehen||jetztS()-hudzeit>0.3)return;
- static u32 tuch,tuchh,gezeigt,n,ng;static pengvin_mesh_vertex_t gv[2048*4];static pengvin_mesh_vertex_t v[2048*4];static u32 ix[2048*6];static int ixda;if(!ixda){static const u8 f[]={0,1,2,2,1,3};for(u32 a=0;a<2048;a++)for(int e=0;e<6;e++)ix[a*6+e]=a*4+f[e];ixda=1;}int i=hud_fertig();
- if(i>=0&&platz[i].nr!=gezeigt){hudliest=i;__atomic_thread_fence(5);const u32*k=(u32*)platz[i].k->map;u32 nr=platz[i].nr;if(k[4]==nr){n=k[0]>2048?2048:k[0];u32 h=(n+31)/32*64;
-   if(h>tuchh){u32 s=512;while(s<h)s*=2;if(tuch)o->canvas_destroy(o->ctx,tuch);tuch=o->canvas_create(o->ctx,2048,s);tuchh=tuch?s:0;static int z;if(z++<6)say("Anzeige: %u Kacheln, Tuch 2048x%u %s",n,s,tuch?"angelegt":"FEHLT");if(!tuch){hudaus=1;hudliest=-1;return;}}
-   if(h)o->canvas_update_rect(o->ctx,tuch,0,0,2048,h,platz[i].z->map,2048ull*4*h,8192);float sx=o->width/platz[i].w,sy=o->height/platz[i].h;
-   for(u32 a=0;a<n;a++){u32 t=k[32/4+4096+a];float x=(t&0xffff)*64,y=(t>>16)*64,q=(a&31)*64,r=(a>>5)*64;for(int e=0;e<4;e++){int ex=(e&1)*64,ey=(e>>1)*64;v[a*4+e]=(pengvin_mesh_vertex_t){(x+ex)*sx,(y+ey)*sy,(q+ex)/2048.f,(r+ey)/tuchh,1,1,1,1};}}
-   ng=k[5]>2048?2048:k[5];const u32*gk=k+8+4096+2048,*ge=gk+2048;for(u32 a=0;a<ng;a++){float x=(gk[a]&0xffff)*64,y=(gk[a]>>16)*64;for(int e=0;e<4;e++){u32 c=ge[a*4+e];float px=x+(e&1)*64,py=y+(e>>1)*64;if(px>platz[i].w)px=platz[i].w;if(py>platz[i].h)py=platz[i].h;gv[a*4+e]=(pengvin_mesh_vertex_t){px*sx,py*sy,0,0,(c&255)/255.f,(c>>8&255)/255.f,(c>>16&255)/255.f,(c>>24)/255.f};}}
-   gezeigt=nr;}hudliest=-1;}
- if(ng)o->draw_mesh(o->ctx,0,gv,ng*4,ix,ng*6);if(n&&tuch)o->draw_mesh(o->ctx,tuch,v,n*4,ix,n*6);}
-static void zu(uintptr_t u){if(stand==1)setze(0);if(ffxplatz&&*ffxplatz==(u64)ffx_mit)schreiben(ffxplatz,&ffxecht,8);}
+ // Belegte Streifen (256x64) liegen auf festen Plaetzen in hoechstens acht Tuechern, uebertragen wird nur, was sich geaendert hat. Gemalt wird 1:1 mit Ausschnitt.
+ static struct{u32 id,ort[64],s1[64],s2[64],nr[64];}tu[8];static u16 wo[4096];static u16 sp[STREIFEN];static u32 so[STREIFEN];static u32 gezeigt,n,ng,tw,th;static pengvin_mesh_vertex_t gv[2048*4];static u32 ix[2048*6];static int ixda;
+ if(!ixda){static const u8 f[]={0,1,2,2,1,3};for(u32 a=0;a<2048;a++)for(int e=0;e<6;e++)ix[a*6+e]=a*4+f[e];ixda=1;}int i=hud_fertig();
+ if(i>=0&&platz[i].nr!=gezeigt){hudliest=i;__atomic_thread_fence(5);const u32*k=(u32*)platz[i].k->map;u32 nr=platz[i].nr;if(k[4]==nr){u32 m=k[0]>STREIFEN?STREIFEN:k[0];u32 will=m+m/16+8;if(will>hudstueck||will+24<hudstueck)hudstueck=will;
+  if(m<=platz[i].kopiert){const u32*ks=k+KW_ST,*su=k+KW_SU;n=0;tw=platz[i].w;th=platz[i].h;
+   #define ORT(v) (((v)>>16&63)*64+((v)&63))
+   for(u32 a=0;a<m;a++){u32 q=wo[ORT(ks[a])];if(q)tu[(q-1)>>6].nr[(q-1)&63]=nr;}
+   u32 frei=0;for(u32 a=0;a<m;a++){u32 v=ks[a],q=wo[ORT(v)];if(!q){while(frei<512&&tu[frei>>6].nr[frei&63]==nr)frei++;if(frei>=512)break;u32 t=frei>>6,s=frei&63;if(!tu[t].id){tu[t].id=o->canvas_create(o->ctx,256,4096);static int z;if(z++<8)say("Anzeige: Tuch %u %s",t+1,tu[t].id?"angelegt":"FEHLT");if(!tu[t].id){hudaus=1;hudliest=-1;return;}memset(tu[t].ort,255,256);}
+     if(tu[t].ort[s]!=~0u)wo[ORT(tu[t].ort[s])]=0;tu[t].ort[s]=v;tu[t].nr[s]=nr;tu[t].s1[s]=~su[a*2];q=wo[ORT(v)]=frei+1;}
+    q--;u32 t=q>>6,s=q&63;if(tu[t].s1[s]!=su[a*2]||tu[t].s2[s]!=su[a*2+1]){if(!o->canvas_update_rect(o->ctx,tu[t].id,0,s*64,256,64,platz[i].z->map+(u64)a*SBYTE,SBYTE,1024)){static int z;if(!z++)say("Anzeige: Streifen nicht angenommen");}tu[t].s1[s]=su[a*2];tu[t].s2[s]=su[a*2+1];hudhoch++;}
+    sp[n]=q;so[n++]=v;}
+   float sx=o->width/(float)tw,sy=o->height/(float)th;ng=k[5]>2048?2048:k[5];const u32*gk=k+KW_GK,*ge=k+KW_GE;for(u32 a=0;a<ng;a++){float x=(gk[a]&0xffff)*64,y=(gk[a]>>16)*64;for(int e=0;e<4;e++){u32 c=ge[a*4+e];float px=x+(e&1)*64,py=y+(e>>1)*64;if(px>tw)px=tw;if(py>th)py=th;gv[a*4+e]=(pengvin_mesh_vertex_t){px*sx,py*sy,0,0,(c&255)/255.f,(c>>8&255)/255.f,(c>>16&255)/255.f,(c>>24)/255.f};}}
+   gezeigt=nr;}}hudliest=-1;}
+ if(!tw)return;float sx=o->width/(float)tw,sy=o->height/(float)th;if(ng)o->draw_mesh(o->ctx,0,gv,ng*4,ix,ng*6);
+ for(u32 a=0;a<n;a++){u32 t=sp[a]>>6,s=sp[a]&63;float x=(so[a]&0xffff)*256*sx,y=(so[a]>>16)*64*sy;o->push_clip(o->ctx,x,y,256*sx,64*sy);o->canvas_draw(o->ctx,tu[t].id,x,y-s*64*sy,256*sx,4096*sy,1,1,1,1);o->pop_clip(o->ctx);}}
+static void zu(uintptr_t u){if(stand==1)setze(0);kam_aus();if(ffxplatz&&*ffxplatz==(u64)ffx_mit)schreiben(ffxplatz,&ffxecht,8);}
 #include "../../gemeinsam/polizei.h"
 #include "../../gemeinsam/behalten.h"
 static void takt(uintptr_t u,uint32_t f,double dt,bool da){static double tn;if(da)polizei_takt(stand==1&&base&&base[0x3955d4]);double tj=jetztS();if(tj>tn){tn=tj+1;tabgleich(ta,TN(ta),tw,TN(tw),0);behalten_merken();}if(hzeig){hzeig=0;hwunsch=3;}if(da)__atomic_add_fetch(&bereitS,1,5);
@@ -180,7 +188,8 @@ __attribute__((visibility("default"))) bool pengvin_mod_entry(const pengvin_host
  snprintf(datdir,512,"%.*s",(int)h->data_dir.len,(char*)h->data_dir.data);snprintf(marke,600,"%.*s/startet",(int)h->data_dir.len,(char*)h->data_dir.data);c->size=sizeof*c;c->tick=takt;c->on_mouse=maus;c->shutdown=zu;c->overlay=einbl;static const char r[]="vise:ready";H->events.subscribe(H->events.ctx,(pengvin_utf8_t){(void*)r,sizeof r-1},anmelden,0);anmelden(0,(pengvin_utf8_t){0},(pengvin_utf8_t){0});H->world.register_pre_upscale(H->world.ctx,vorBild,0);
 #define U8(t) ((pengvin_utf8_t){(void*)t,sizeof t-1})
  polizei_melden("Police react to Iron Man","Polizei reagiert auf Iron Man","What the suit does counts as yours and can bring you a wanted level. Off: no wanted level while the suit is on.","Was der Anzug anrichtet, zaehlt als deine Tat und bringt Fahndungssterne. Aus: keine Sterne, solange der Anzug an ist.");
- if(H->config.register_bool){hcfg=H->config.register_bool(H->config.ctx,U8("show_keys"),U8("Show the keys"),U8("Lists the keys and buttons for a few seconds when the suit goes on."),true,0,0);hda=1;}if(H->config.register_bool){rcfg=H->config.register_bool(H->config.ctx,U8("pick_reactor"),U8("Pick the reactor every time"),U8("The suit needs the arc reactor picked in the weapon wheel each time. Off: once is enough, as in the original."),true,0,0);rda=1;}
+ if(H->config.register_bool){hcfg=H->config.register_bool(H->config.ctx,U8("show_keys"),U8("Show the keys"),U8("Lists the keys and buttons once after the game starts, when the reactor is ready and when the suit first goes on."),true,0,0);hda=1;}if(H->config.register_bool){rcfg=H->config.register_bool(H->config.ctx,U8("pick_reactor"),U8("Pick the reactor every time"),U8("The suit needs the arc reactor picked in the weapon wheel each time. Off: once is enough, as in the original."),true,0,0);rda=1;}
  if(H->config.register_bool){fcfg=H->config.register_bool(H->config.ctx,U8("reactor_fall"),U8("Calm fall with reactor"),U8("When wearing the arc reactor without the suit, fall calmly instead of flailing until you put the suit on."),true,0,0);fda=1;}
+ if(H->config.register_int){kcfg=H->config.register_int(H->config.ctx,U8("flight_view"),U8("Wider view in flight"),U8("Degrees added to the camera's view while flying, so the suit looks farther away. 0: as in the original."),12,0,35,1,0,0);kda=1;}
  if(H->config.register_button)H->config.register_button(H->config.ctx,U8("keys_now"),U8("Show the keys now"),U8(""),hknopf,0);
  {char p[640],s[640];snprintf(p,640,"%s/VIronMan.ini",mdir);snprintf(s,640,"%s/VIronMan-default.ini",mdir);behalten_holen(p,s);tmelden(p,"Controls - PC","Controls - Controller",ta,TN(ta),tw,TN(tw));tabgleich(ta,TN(ta),tw,TN(tw),1);}return true;}

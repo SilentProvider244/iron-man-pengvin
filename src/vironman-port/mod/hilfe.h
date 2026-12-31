@@ -11,7 +11,8 @@ static void hzeile(int de,const char*en,const char*d,const char*kn,const char*ks
 static void hpaar(int de,const char*en,const char*d,const char*n1,const char*n2,const char*k1,const char*k2,const char*p1,const char*p2){hzeile(de,en,d,n1,k1,n1,p1,"-");int i=hzn-1;char b[48];hini("Controls - PC",n2,k2,b,48);hname(b,48,0,de);int l=strlen(hz[i].k);snprintf(hz[i].k+l,48-l," / %s",b);hini("Controls - Controller",n2,p2,b,48);hname(b,48,1,de);l=strlen(hz[i].p);snprintf(hz[i].p+l,48-l," / %s",b);}
 // Der Bildfaden liest nur, solange hbis in der Zukunft liegt
 static void tsprache(int de);
-static void hilfe_bauen(int was){if(was!=3&&hda&&!H->config.get_bool(H->config.ctx,hcfg))return;hbis=0;__atomic_thread_fence(5);usleep(0);int de=hdeutsch();tsprache(de);hzn=0;
+static void hilfe_bauen(int was){static int schon;if(was!=3&&((hda&&!H->config.get_bool(H->config.ctx,hcfg))||schon>>was&1))return;if(was!=3)schon|=1<<was; // von selbst nur einmal je Spielstart
+ hbis=0;__atomic_thread_fence(5);usleep(0);int de=hdeutsch();tsprache(de);hzn=0;
  if(was==1){snprintf(hkopf,80,"%s",de?"VIRONMAN BEREIT":"VIRONMAN READY");hzeile(de,"1. Weapon wheel (hold)","1. Waffenrad (halten)","WeaponWheel","Tab","WeaponWheel","LB","-");snprintf(hz[hzn].a,64,"%s",de?"2. Arc Reactor beim Fernglas waehlen":"2. Pick the Arc Reactor (binoculars)");hz[hzn].k[0]=hz[hzn].p[0]=0;hzn++;hzeile(de,"3. Suit on","3. Anzug anlegen","ToggleSuit","N","ToggleSuit","RB+DPadDown","-");hfuss[0]=0;}
  else{snprintf(hkopf,80,"%s",de?"STEUERUNG":"CONTROLS");
   hzeile(de,"Suit on / off","Anzug an / aus","ToggleSuit","N","ToggleSuit","RB+DPadDown","-");hzeile(de,"Fly / land","Fliegen / landen","ToggleFlight","F8","ToggleFlight","LB+RB","-");
@@ -21,7 +22,9 @@ static void hilfe_bauen(int was){if(was!=3&&hda&&!H->config.get_bool(H->config.c
   snprintf(hfuss,120,"%s",de?"Schiessen geht erst mit gewaehlter Waffe.":"Choose a weapon first, then you can fire.");}
  hvon=jetztS();__atomic_thread_fence(5);hbis=hvon+(was==1?14:18);say("Tastenhilfe %d, %s",was,de?"Deutsch":"Englisch");}
 static void htext(const pengvin_overlay_t*o,const char*s,float x,float y,float px,float r,float g,float b,float a,int al){float w=0,h=0;pengvin_utf8_t t={(void*)s,strlen(s)};if(!t.len)return;o->measure(o->ctx,t,1,&w,&h);if(h<1)return;o->text(o->ctx,x,y,t,px/h,r,g,b,a,al);}
-static void hilfe_zeichnen(const pengvin_overlay_t*o){double j=jetztS(),e=hbis;if(j>=e||!o->text||!o->measure||!o->rect)return;float a=j-hvon<0.3?(j-hvon)/0.3:e-j<0.6?(e-j)/0.6:1;
+// Im Pausenmenue steht die Spieluhr: Tafel weg, ihre Zeit laeuft danach weiter
+static volatile int hpause;static void hilfe_takt(void){static int alt;static double seit,da;double j=jetztS();if(j>=hbis&&!hpause)return;vise_native_ctx_v1 x={sizeof x};if(vnat0(V->ctx,0x582c0998b0981713,&x)||!x.return_count)return;int t=(int)x.returns[0];if(t!=alt||!seit){alt=t;seit=j;hpause=0;}else if(j-seit>0.15)hpause=1;if(hpause&&da&&j-da<1){hbis+=j-da;hvon+=j-da;}da=j;}
+static void hilfe_zeichnen(const pengvin_overlay_t*o){double j=jetztS(),e=hbis;if(j>=e||hpause||!o->text||!o->measure||!o->rect)return;float a=j-hvon<0.3?(j-hvon)/0.3:e-j<0.6?(e-j)/0.6:1;
  float m=o->height/1080.f,x=30*m,y=325*m,z=27*m,b=730*m,h=(58+(hfuss[0]?30:6))*m+hzn*z;o->rect(o->ctx,x,y,b,h,0.02f,0.05f,0.08f,0.80f*a,6*m);o->rect(o->ctx,x,y,3*m,h,0.35f,0.85f,1,a,0);
  htext(o,hkopf,x+16*m,y+10*m,22*m,0.55f,0.92f,1,a,0);htext(o,"PC",x+290*m,y+13*m,17*m,0.45f,0.75f,0.85f,a,0);htext(o,"Controller",x+500*m,y+13*m,17*m,0.45f,0.75f,0.85f,a,0);
  for(int i=0;i<hzn;i++){float q=y+44*m+i*z;htext(o,hz[i].a,x+16*m,q,18*m,0.92f,0.96f,1,a,0);htext(o,hz[i].k,x+290*m,q,18*m,1,1,1,a,0);htext(o,hz[i].p,x+500*m,q,18*m,1,1,1,a,0);}
