@@ -1,7 +1,12 @@
 // Tastenhilfe: erscheint, wenn der Anzug angelegt ist, und einmal kurz, wenn der Reaktor bereitliegt. Deutsch bei deutschem Spiel, sonst Englisch.
 #define HZ 12
 static struct{char a[64],k[48],p[48];}hz[HZ];static int hzn;static char hkopf[80],hfuss[120];static volatile double hbis,hvon;static volatile int hwunsch;static char hhoch[24]="RT",hschub[24]="A";static pengvin_config_id_t hcfg;static int hda;
-static int hdeutsch(void){static u64 h;if(!h){sv n={"LOCALIZATION::GET_CURRENT_LANGUAGE",34};if(vname0(V->ctx,n,&h))h=0;}if(!h)return 0;vise_native_ctx_v1 x={sizeof x};if(vnat0(V->ctx,h,&x)||x.return_count<1)return 0;return (int)x.returns[0]==2;}
+// Takt und Bild laufen in verschiedenen Faeden: gebaut wird in hz, gezeigt wird nur die unter der Sperre uebergebene Kopie
+static pthread_mutex_t hsperre=PTHREAD_MUTEX_INITIALIZER;static struct{typeof(hz) z;int n;typeof(hkopf) kopf;typeof(hfuss) fuss;}hfertig;
+static void huebergeben(void){pthread_mutex_lock(&hsperre);memcpy(hfertig.z,hz,sizeof hz);hfertig.n=hzn;memcpy(hfertig.kopf,hkopf,sizeof hkopf);memcpy(hfertig.fuss,hfuss,sizeof hfuss);pthread_mutex_unlock(&hsperre);}
+// Der Befehl liefert je nach Spielfassung eine Nummer oder joaat des Sprachkuerzels: "de" 0x64CB58DA, "de-de" 0x2FCD635A
+static int hsprache=-1;static int hist_de(int v){hsprache=v;return v==2||v==0x64CB58DA||v==0x2FCD635A;}
+static int hdeutsch(void){static u64 h;if(!h){sv n={"LOCALIZATION::GET_CURRENT_LANGUAGE",34};if(vname0(V->ctx,n,&h))h=0;}if(!h)return 0;vise_native_ctx_v1 x={sizeof x};if(vnat0(V->ctx,h,&x)||x.return_count<1)return 0;return hist_de((int)x.returns[0]);}
 static void hini(const char*sektion,const char*n,const char*st,char*o,int c){snprintf(o,c,"%s",st);char p[600];snprintf(p,600,"%s/VIronMan.ini",mdir);FILE*f=fopen(p,"re");if(!f)return;char z[300];int in=0;u32 l=strlen(n);while(fgets(z,300,f)){if(z[0]=='['){in=!strncmp(z+1,sektion,strlen(sektion));continue;}if(!in||strncasecmp(z,n,l))continue;char*q=z+l;while(*q==' ')q++;if(*q!='=')continue;q++;while(*q==' ')q++;q[strcspn(q,"\r\n;")]=0;for(int i=strlen(q);i&&q[i-1]==' ';)q[--i]=0;if(*q)snprintf(o,c,"%s",q);break;}fclose(f);}
 static void hname(char*s,int c,int pad,int de){static const char*t[][3]={{"Space","Space","Leertaste"},{"Ctrl","Ctrl","Strg"},{"Shift","Shift","Shift"},{"LeftMouse","Left mouse","Maus links"},{"RightMouse","Right mouse","Maus rechts"},{"MiddleMouse","Middle mouse","Maus Mitte"},{"None","-","-"}};
  static const char*ps[][3]={{"LB","L1","L1"},{"RB","R1","R1"},{"LT","L2","L2"},{"RT","R2","R2"},{"A","Cross","Kreuz"},{"B","Circle","Kreis"},{"X","Square","Viereck"},{"Y","Triangle","Dreieck"},{"View","Create","Create"},{"Menu","Options","Options"}};
@@ -13,22 +18,22 @@ static void hpaar(int de,const char*en,const char*d,const char*n1,const char*n2,
 static void tsprache(int de);
 static void hilfe_bauen(int was){static int schon;if(was!=3&&((hda&&!H->config.get_bool(H->config.ctx,hcfg))||schon>>was&1))return;if(was!=3)schon|=1<<was; // von selbst nur einmal je Spielstart
  hbis=0;__atomic_thread_fence(5);usleep(0);int de=hdeutsch();tsprache(de);hzn=0;
- if(was==1){snprintf(hkopf,80,"%s",de?"VIRONMAN BEREIT":"VIRONMAN READY");hzeile(de,"1. Weapon wheel (hold)","1. Waffenrad (halten)","WeaponWheel","Tab","WeaponWheel","LB","-");snprintf(hz[hzn].a,64,"%s",de?"2. Arc Reactor beim Fernglas waehlen":"2. Pick the Arc Reactor (binoculars)");hz[hzn].k[0]=hz[hzn].p[0]=0;hzn++;hzeile(de,"3. Suit on","3. Anzug anlegen","ToggleSuit","N","ToggleSuit","RB+DPadDown","-");hfuss[0]=0;}
+ if(was==1){snprintf(hkopf,80,"%s",de?"VIRONMAN BEREIT":"VIRONMAN READY");hzeile(de,"1. Weapon wheel (hold)","1. Waffenrad (halten)","WeaponWheel","Tab","WeaponWheel","LB","-");snprintf(hz[hzn].a,64,"%s",de?"2. Arc Reactor nehmen (beim Fernglas)":"2. Pick the Arc Reactor (binoculars)");hz[hzn].k[0]=hz[hzn].p[0]=0;hzn++;hzeile(de,"3. Suit on","3. Anzug anlegen","ToggleSuit","N","ToggleSuit","RB+DPadDown","-");hfuss[0]=0;}
  else{snprintf(hkopf,80,"%s",de?"STEUERUNG":"CONTROLS");
   hzeile(de,"Suit on / off","Anzug an / aus","ToggleSuit","N","ToggleSuit","RB+DPadDown","-");hzeile(de,"Fly / land","Fliegen / landen","ToggleFlight","F8","ToggleFlight","LB+RB","-");
   hzeile(de,"Up","Hoch","FlyUp","Space","FlyUp","Auto",hhoch);hzeile(de,"Down","Runter","FlyDown","Ctrl","FlyDown","B","-");hzeile(de,"Boost (tap 2x, 3x: faster)","Schub (2x, 3x tippen: schneller)","Boost","Shift","Boost","Auto",hschub);
-  hzeile(de,"Choose a weapon (hold)","Waffe waehlen (halten)","WeaponWheel","Tab","WeaponWheel","LB","-");{int i=hzn-1,l=strlen(hz[i].k);snprintf(hz[i].k+l,48-l,"%s"," + 1 - 5");l=strlen(hz[i].p);snprintf(hz[i].p+l,48-l,"%s",de?" + rechter Stick":" + right stick");}
-  hpaar(de,"Aim / fire","Zielen / schiessen","Aim","Fire","RightMouse","LeftMouse","LT","RT");hzeile(de,"Scanner","Scanner","ToggleScanner","MiddleMouse","ToggleScanner","R3","-");hzeile(de,"Open / close the helmet","Helm auf / zu","ToggleHelmet","B","ToggleHelmet","RB+L3","-");hzeile(de,"Helmet display","Helmanzeige","ToggleHUD","F7","ToggleHUD","None","-");
-  snprintf(hfuss,120,"%s",de?"Schiessen geht erst mit gewaehlter Waffe.":"Choose a weapon first, then you can fire.");}
- hvon=jetztS();__atomic_thread_fence(5);hbis=hvon+(was==1?14:18);say("Tastenhilfe %d, %s",was,de?"Deutsch":"Englisch");}
+  hzeile(de,"Choose a weapon (hold)","Waffenrad (halten)","WeaponWheel","Tab","WeaponWheel","LB","-");{int i=hzn-1,l=strlen(hz[i].k);snprintf(hz[i].k+l,48-l,"%s"," + 1 - 5");l=strlen(hz[i].p);snprintf(hz[i].p+l,48-l,"%s",de?" + rechter Stick":" + right stick");}
+  hpaar(de,"Aim / fire","Zielen / feuern","Aim","Fire","RightMouse","LeftMouse","LT","RT");hzeile(de,"Scanner","Scanner","ToggleScanner","MiddleMouse","ToggleScanner","R3","-");hzeile(de,"Open / close the helmet","Helm auf / zu","ToggleHelmet","B","ToggleHelmet","RB+L3","-");hzeile(de,"Helmet display","Helmanzeige","ToggleHUD","F7","ToggleHUD","None","-");
+  snprintf(hfuss,120,"%s",de?"Erst eine Waffe nehmen, dann feuern.":"Choose a weapon first, then you can fire.");}
+ huebergeben();hvon=jetztS();__atomic_thread_fence(5);hbis=hvon+(was==1?14:18);say("Tastenhilfe %d, %s",was,de?"Deutsch":"Englisch");}
 static void htext(const pengvin_overlay_t*o,const char*s,float x,float y,float px,float r,float g,float b,float a,int al){float w=0,h=0;pengvin_utf8_t t={(void*)s,strlen(s)};if(!t.len)return;o->measure(o->ctx,t,1,&w,&h);if(h<1)return;o->text(o->ctx,x,y,t,px/h,r,g,b,a,al);}
 // Im Pausenmenue steht die Spieluhr: Tafel weg, ihre Zeit laeuft danach weiter
 static volatile int hpause;static void hilfe_takt(void){static int alt;static double seit,da;double j=jetztS();if(j>=hbis&&!hpause)return;vise_native_ctx_v1 x={sizeof x};if(vnat0(V->ctx,0x582c0998b0981713,&x)||!x.return_count)return;int t=(int)x.returns[0];if(t!=alt||!seit){alt=t;seit=j;hpause=0;}else if(j-seit>0.15)hpause=1;if(hpause&&da&&j-da<1){hbis+=j-da;hvon+=j-da;}da=j;}
-static void hilfe_zeichnen(const pengvin_overlay_t*o){double j=jetztS(),e=hbis;if(j>=e||hpause||!o->text||!o->measure||!o->rect)return;float a=j-hvon<0.3?(j-hvon)/0.3:e-j<0.6?(e-j)/0.6:1;
- float m=o->height/1080.f,x=30*m,y=325*m,z=27*m,b=730*m,h=(58+(hfuss[0]?30:6))*m+hzn*z;o->rect(o->ctx,x,y,b,h,0.02f,0.05f,0.08f,0.80f*a,6*m);o->rect(o->ctx,x,y,3*m,h,0.35f,0.85f,1,a,0);
- htext(o,hkopf,x+16*m,y+10*m,22*m,0.55f,0.92f,1,a,0);htext(o,"PC",x+290*m,y+13*m,17*m,0.45f,0.75f,0.85f,a,0);htext(o,"Controller",x+500*m,y+13*m,17*m,0.45f,0.75f,0.85f,a,0);
- for(int i=0;i<hzn;i++){float q=y+44*m+i*z;htext(o,hz[i].a,x+16*m,q,18*m,0.92f,0.96f,1,a,0);htext(o,hz[i].k,x+290*m,q,18*m,1,1,1,a,0);htext(o,hz[i].p,x+500*m,q,18*m,1,1,1,a,0);}
- htext(o,hfuss,x+16*m,y+h-27*m,16*m,1,0.82f,0.45f,a,0);}
+static void hilfe_zeichnen(const pengvin_overlay_t*o){double j=jetztS(),e=hbis;if(j>=e||hpause||!o->text||!o->measure||!o->rect)return;static typeof(hfertig) t_;pthread_mutex_lock(&hsperre);t_=hfertig;pthread_mutex_unlock(&hsperre);float a=j-hvon<0.3?(j-hvon)/0.3:e-j<0.6?(e-j)/0.6:1;
+ float m=o->height/1080.f,x=30*m,y=325*m,z=27*m,b=730*m,h=(58+(t_.fuss[0]?30:6))*m+t_.n*z;o->rect(o->ctx,x,y,b,h,0.02f,0.05f,0.08f,0.80f*a,6*m);o->rect(o->ctx,x,y,3*m,h,0.35f,0.85f,1,a,0);
+ htext(o,t_.kopf,x+16*m,y+10*m,22*m,0.55f,0.92f,1,a,0);htext(o,"PC",x+290*m,y+13*m,17*m,0.45f,0.75f,0.85f,a,0);htext(o,"Controller",x+500*m,y+13*m,17*m,0.45f,0.75f,0.85f,a,0);
+ for(int i=0;i<t_.n;i++){float q=y+44*m+i*z;htext(o,t_.z[i].a,x+16*m,q,18*m,0.92f,0.96f,1,a,0);htext(o,t_.z[i].k,x+290*m,q,18*m,1,1,1,a,0);htext(o,t_.z[i].p,x+500*m,q,18*m,1,1,1,a,0);}
+ htext(o,t_.fuss,x+16*m,y+h-27*m,16*m,1,0.82f,0.45f,a,0);}
 static int hteil(const char*t,const char*v,char*o){const char*e=strstr(t,v);if(!e)return 0;const char*s=e;while(s>t&&s[-1]!=':'&&s[-1]!=',')s--;while(*s==' ')s++;int l=e-s;if(l<1||l>20)return 0;char b[24];memcpy(b,s,l);b[l]=0;snprintf(o,24,"%s",b);return 1;}
 // Meldungen des Plugins sagen, was gerade geschieht
 static void hilfe_meldung(sv*m){char b[400];int l=m->n<399?m->n:399;memcpy(b,m->p,l);b[l]=0;if(strstr(b,"suit: on, "))hwunsch=2;else if(strstr(b,"suit: off, "))hbis=0;else if(strstr(b,"item: he has the arc reactor")||strstr(b,"suit: no reactor on his chest"))hwunsch=1;else if(strstr(b,"pad: the game has the ")){hteil(b," takes off and goes up",hhoch);hteil(b," boosts",hschub);}}

@@ -10,7 +10,10 @@ static const pengvin_host_api_t*H; static char mdir[512],mid[64]; static u8 tast
 static void say(const char*f,...){static int n;if(n>4000)return;n++;char b[2048];va_list a;va_start(a,f);int k=vsnprintf(b,sizeof b,f,a);va_end(a);if(k>2047)k=2047;while(k&&b[k-1]=='\n')k--;if(k>0)H->log(H->ctx,2,(pengvin_utf8_t){(void*)b,k});}
 // ---- Thread-Speicher des Plugins: jeder Thread bekommt beim ersten Zugriff seinen eigenen Block
 
-__attribute__((used,visibility("hidden"))) W u64*tls_holen(void){if(!meinTls){u8*d=calloc(1,tlslen+tlszero+64);memcpy(d,tlsraw,tlslen);u64*a=calloc(64,8);a[0]=(u64)d;meinTls=a;}return meinTls;}
+// Endet ein Faden, gibt pthread seinen Speicher hier frei. Die Bibliothek bleibt dafuer geladen, siehe tlsstart
+static pthread_key_t tlsweg;static int tlswegda;static void tlsfrei(void*p){u64*a=p;meinTls=0;free((void*)a[0]);free(a);}
+__attribute__((constructor)) static void tlsstart(void){Dl_info d;if(dladdr((void*)tlsfrei,&d)&&dlopen(d.dli_fname,RTLD_NOW|RTLD_NODELETE))tlswegda=!pthread_key_create(&tlsweg,tlsfrei);}
+__attribute__((used,visibility("hidden"))) W u64*tls_holen(void){if(!meinTls){u8*d=calloc(1,tlslen+tlszero+64);u64*a=calloc(64,8);if(!d||!a)abort();memcpy(d,tlsraw,tlslen);a[0]=(u64)d;meinTls=a;if(tlswegda)pthread_setspecific(tlsweg,a);}return meinTls;}
 #define TLSSTUB(name,vor,nach) __asm__(".text\n.hidden " name "\n.globl " name "\n" name ":\npushfq\npush %rax\npush %rcx\npush %rdx\npush %r8\npush %r9\npush %r10\npush %r11\npush %rbp\nmov %rsp,%rbp\nsub $144,%rsp\nand $-16,%rsp\n" \
  "movups %xmm0,32(%rsp)\nmovups %xmm1,48(%rsp)\nmovups %xmm2,64(%rsp)\nmovups %xmm3,80(%rsp)\nmovups %xmm4,96(%rsp)\nmovups %xmm5,112(%rsp)\ncall tls_holen\n" \
  "movups 32(%rsp),%xmm0\nmovups 48(%rsp),%xmm1\nmovups 64(%rsp),%xmm2\nmovups 80(%rsp),%xmm3\nmovups 96(%rsp),%xmm4\nmovups 112(%rsp),%xmm5\n" \
@@ -30,13 +33,23 @@ static W void* procM(void*m,const char*n){void*p=procsuche(m,n);if(!p)lasterr=12
 static W void* vallocM(void*a,u64 n,u32 t,u32 p){if((p&0xf0)&&n<=1<<20)return (void*)H->code.near_alloc(H->code.ctx,n,0x40);return VirtualAlloc_(a?0:a,n,t,p);}
 static W int vprotM(void*a,u64 n,u32 p,u32*o){u64 x=(u64)a;if(o)*o=0x20;static W int(*vp)(void*,u64,u32,u32*);if(!vp)vp=pvProc(pvKern,"VirtualProtect");if(x>=(u64)base&&x<(u64)base+imgsize)return 1;if(x>=FAKE&&x<FAKE+65536)return 1;return vp?vp(a,n,p,o):0;}
 static W int schreiben(void*at,const void*von,u32 n){pengvin_code_patch_t p={sizeof p,n,(u64)at,0,von,0};u32 r=H->code.patch_paused(H->code.ctx,&p,1,200);if(r)say("Spielstelle +%lx nicht geschrieben (%u)",(u64)at-GAME,r);return r==0;}
-static W int keyM(int vk){vk&=255;if(vk<7)return tasten[vk]?0x8000:0;if(vk>=0x10&&vk<=0x12){int l=0xa0+2*(vk-0x10);if(H->input.is_key_down(l)||H->input.is_key_down(l+1))return 0x8000;}return H->input.is_key_down(vk)?0x8000:0;}
+#ifdef TESTLAUF
+static int tl_taste(int vk);
+#else
+#define tl_taste(v) 0
+#endif
+static W int keyM(int vk){vk&=255;if(tl_taste(vk))return 0x8000;if(vk<7)return tasten[vk]?0x8000:0;if(vk>=0x10&&vk<=0x12){int l=0xa0+2*(vk-0x10);if(H->input.is_key_down(l)||H->input.is_key_down(l+1))return 0x8000;}return H->input.is_key_down(vk)?0x8000:0;}
 // Controller: das Plugin fragt XInput, PengVIn hat denselben Stand
 static short xs(float f){f=f>1?1:f<-1?-1:f;return f*32767;}
 static W u32 padM(u32 n,u8*o){pengvin_pad_t p={0};if(n>3||!o||!H->input.pad_state||!H->input.pad_state(n,&p))return 1167;static const u16 x[14]={0x10,0x20,0x1000,0x2000,0x4000,0x8000,1,2,4,8,0x100,0x200,0x40,0x80};u16 b=0;for(int i=0;i<14;i++)if(p.buttons>>i&1)b|=x[i];
  static volatile u32 nr[4];u8 g[12];memcpy(g,&b,2);float l=p.left_trigger,r=p.right_trigger;g[2]=(l<0?0:l>1?1:l)*255;g[3]=(r<0?0:r>1?1:r)*255;short s[4]={xs(p.left_x),xs(p.left_y),xs(p.right_x),xs(p.right_y)};memcpy(g+4,s,8);u32 k=__atomic_add_fetch(&nr[n],1,5);memcpy(o,&k,4);memcpy(o+4,g,12);return 0;}
 static W int vkscan(char c){return c>='a'&&c<='z'?c-32:(c>='A'&&c<='Z')||(c>='0'&&c<='9')?c:-1;}
-static W void* fgM(void){return H->input.window_focused()?(void*)0x5555:0;}
+#ifndef TESTLAUF
+#define TFOKUS 0
+#else
+#define TFOKUS 1
+#endif
+static W void* fgM(void){return TFOKUS||H->input.window_focused()?(void*)0x5555:0;}
 static W u32 wtpM(void*w,u32*p){static W u32(*id)(void);if(!id)id=pvProc(pvKern,"GetCurrentProcessId");if(p)*p=id?id():getpid();return 1;}
 static W void exitM(u32 c){say("ExitProcess %u, Thread angehalten",c);for(;;)pause();}
 static W u32 sysdir(u16*o,u32 n){static const char*s="Z:\\windows";u32 i=0;for(;s[i]&&i+1<n;i++)o[i]=s[i];o[i]=0;return i;}
@@ -65,6 +78,7 @@ static host mh={0x58,1,10,(void*)7,{mlog,mreg,mgut,mcap,mno,mno,mnat,mifc,mname}
 #include "wagen.h"
 static pengvin_config_id_t rcfg,fcfg;static int rda,fda;
 #define TSTIL 0
+#define TNURWAHL
 #include "../../gemeinsam/tasten.h"
 static taktion ta[]={{"suit","Suit on / off","Anzug an / aus","ToggleSuit","ToggleSuit",0x4e,1<<11|1<<7,1},{"flight","Fly / land","Fliegen / landen","ToggleFlight","ToggleFlight",0x77,1<<10|1<<11,0},{"hud","Helmet display","Helmanzeige","ToggleHUD","ToggleHUD",0x76,0,0}};
 static twahl tw[]={{"k_up","Keyboard: up","Tastatur: hoch","FlyUp",0,"Space"},{"k_down","Keyboard: down","Tastatur: runter","FlyDown",0,"Ctrl"},{"k_boost","Keyboard: boost","Tastatur: Schub","Boost",0,"Shift"},{"k_aim","Keyboard: aim","Tastatur: zielen","Aim",0,"RightMouse"},{"k_fire","Keyboard: fire","Tastatur: feuern","Fire",0,"LeftMouse"},{"k_scan","Keyboard: scanner","Tastatur: Scanner","ToggleScanner",0,"MiddleMouse"},
@@ -113,13 +127,19 @@ static int laden(void){
  wagensperre(spr+0x200);gfx_vt();haken();return 1;}
 // ---- Absturzsicherung: liegt die Marke vom letzten Mal noch da, bleibt die Mod aus
 static char marke[600];static void setze(int an){if(an){int f=open(marke,O_WRONLY|O_CREAT|O_CLOEXEC,0644);if(f>=0)close(f);}else unlink(marke);}
-static void hinweis(const char*t){say("%s",t);H->toast(H->ctx,(pengvin_utf8_t){(void*)t,strlen(t)},12000);}
+// Eine Tafel zeigt eine Zeile und schneidet nach 342 Punkten ab (werkzeuge/tafelbreite.py), Umlaute fehlen der Schrift: je Zeile eine Tafel
+static void hinweis(const char*t){char b[300];snprintf(b,300,"%s",t);for(char*q=b;*q;q++)if(*q=='\n')*q=' ';say("%s",b);snprintf(b,300,"%s",t);for(char*r,*z=strtok_r(b,"\n",&r);z;z=strtok_r(0,"\n",&r))H->toast(H->ctx,(pengvin_utf8_t){(void*)z,strlen(z)},12000);}
 static volatile int gfxda,gezeichnet;static double uhr,naechste;
-static void starten(void){if(!access(marke,F_OK)){setze(0);stand=-1;hinweis(tdeutsch()?"Iron Man bleibt dieses Mal aus: Das Spiel wurde zuletzt unerwartet beendet. Nach dem naechsten Neustart geht es wieder.":"Iron Man stays off this time: the game closed unexpectedly before. It works again after the next restart.");return;}setze(1);say("Plugin wird geladen");if(!laden()){stand=-1;return;}int r=((W int(*)(void*,u32,void*))(base+rd32(raw+rd32(raw+60)+24+16)))(base,1,0);say("DllMain %d",r);if(!r){stand=-1;return;}verketten();
+static void starten(void){if(!access(marke,F_OK)){setze(0);stand=-1;hinweis(tdeutsch()?"Iron Man bleibt dieses Mal aus.\nDas Spiel wurde unerwartet beendet.\nBeim Start danach geht es wieder.":"Iron Man stays off this time.\nThe game closed unexpectedly before.\nIt works again after a restart.");return;}setze(1);say("Plugin wird geladen");if(!laden()){stand=-1;return;}int r=((W int(*)(void*,u32,void*))(base+rd32(raw+rd32(raw+60)+24+16)))(base,1,0);say("DllMain %d",r);if(!r){stand=-1;return;}verketten();
  vise_plugin_info_v1 info;memset(&info,0,sizeof info);info.size=sizeof info;r=((W int(*)(void*,void*))(base+A_INIT))(&mh,&info);say("Start %d, Bild an %p",r,base);stand=r||!tick?-1:1;}
 static int bereitS;static volatile int drin,taktnr;
+static void testlauf(void);
 static void vtick(void*u,double dt){if(!stand){if(__atomic_load_n(&bereitS,5)<120)return;u64 gs=0;syscall(SYS_arch_prctl,ARCH_GET_GS,&gs);if(!gs){static int z;if(!z++)say("Takt ohne Windows-Umgebung, Mod bleibt aus");stand=-1;return;}starten();return;}
- if(stand<0)return;static int nt;if(++nt==900)setze(0);taktnr++;seh_start(pvhol);{jmp_buf j;if(!_setjmp(j)){seh_rand(&j);seh_rein(1);drin=1;tick(tuser,dt);}seh_rein(0);seh_rand(0);drin=0;}reaktor(base,!rda||H->config.get_bool(H->config.ctx,rcfg));fall_takt(base,!fda||H->config.get_bool(H->config.ctx,fcfg));kam_takt(base,dt);hilfe_takt();uhr+=dt;if(hwunsch){int w=hwunsch;hwunsch=0;hilfe_bauen(w);}if(gfxda==1&&ffx_fn&&*(u8*)ffx_fn==0x55&&uhr>naechste){naechste=uhr+1;((W void(*)(double))(base+A_TAKT))(uhr+1e6);if(*(u8*)ffx_fn!=0x55)say("Grafik verbunden");}}
+ if(stand<0)return;static int nt;if(++nt==900)setze(0);{static int sz;if(!sz&&++sz){int de=hdeutsch();tsprache(de);say("Sprache des Spiels: %d, Texte %s",hsprache,de?"Deutsch":"Englisch");}}taktnr++;seh_start(pvhol);{jmp_buf j;if(!_setjmp(j)){seh_rand(&j);seh_rein(1);drin=1;tick(tuser,dt);}seh_rein(0);seh_rand(0);drin=0;}reaktor(base,!rda||H->config.get_bool(H->config.ctx,rcfg));fall_takt(base,!fda||H->config.get_bool(H->config.ctx,fcfg));kam_takt(base,dt);hilfe_takt();uhr+=dt;if(hwunsch){int w=hwunsch;hwunsch=0;hilfe_bauen(w);}
+#ifdef TESTLAUF
+ testlauf();
+#endif
+ if(gfxda==1&&ffx_fn&&*(u8*)ffx_fn==0x55&&uhr>naechste){naechste=uhr+1;((W void(*)(double))(base+A_TAKT))(uhr+1e6);if(*(u8*)ffx_fn!=0x55)say("Grafik verbunden");}}
 __attribute__((visibility("hidden"))) int vm_init(const vise_host_api_v1*h,vise_plugin_info_v1*i){V=h;void**f=(void**)&h->log;vlog0=f[0];vcap0=f[3];vnat0=f[6];vifc0=f[7];vname0=f[8];if(i){i->size=sizeof*i;i->abi_major=1;i->abi_minor=10;i->name=(vise_str_view_t){"VIronMan (Port)",15};i->version=(vise_str_view_t){PLUGIN_FASSUNG,sizeof PLUGIN_FASSUNG-1};i->author=(vise_str_view_t){"VIronMan",8};}vise_handle_t t;return h->register_tick(h->ctx,vtick,0,&t);}
 // ---- Bild
 static void kopie(VkCommandBuffer c,res*q,VkImage z,int tiefe){
@@ -145,7 +165,7 @@ static int messen(void){static const char*n[]={"Pause","Anzug zeichnen ohne Ruec
 #endif
 
 static void vorBild(uintptr_t u,const pengvin_pre_upscale_frame_t*f){if(stand!=1||!f||f->size<80||!f->cmd||gfxda<0)return;
- if(!gfxda){void*l=dlopen("libvulkan.so.1",RTLD_NOW);void*mp=l?dlsym(l,"vkGetPhysicalDeviceMemoryProperties"):0;if(!mp){gfxda=-1;return;}static char d[600];snprintf(d,600,"%s/spv",mdir);spvdir=d;gfx_init((VkDevice)f->device,(VkPhysicalDevice)f->physical_device,(PFN_vkGetDeviceProcAddr)f->get_device_proc_addr,mp);gfxda=gfehler?-1:1;say("Grafik %ux%u, Fehler %d",f->color_width,f->color_height,gfehler);return;}
+ if(!gfxda){void*l=dlopen("libvulkan.so.1",RTLD_NOW);void*mp=l?dlsym(l,"vkGetPhysicalDeviceMemoryProperties"):0;if(!mp){gfxda=-1;return;}static char d[600];snprintf(d,600,"%s/spv",mdir);spvdir=d;gfx_init((VkDevice)f->device,(VkPhysicalDevice)f->physical_device,(PFN_vkGetDeviceProcAddr)f->get_device_proc_addr,mp);gfxda=gfehler?-1:1;{void(*ge)(VkPhysicalDevice,VkPhysicalDeviceProperties*)=dlsym(l,"vkGetPhysicalDeviceProperties");static VkPhysicalDeviceProperties gp;if(ge){ge((VkPhysicalDevice)f->physical_device,&gp);say("Grafikkarte %s, Treiber %x, Fassung %s",gp.deviceName,gp.driverVersion,PORTFASSUNG);}}say("Grafik %ux%u, Fehler %d",f->color_width,f->color_height,gfehler);return;}
  if(!ffx_fn||*(u8*)ffx_fn==0x55)return;VkCommandBuffer c=(VkCommandBuffer)f->cmd;u32 w=f->color_width,h=f->color_height;
  fremdes(0,(VkImage)f->color_image,97,10,w,h,0);VkFormat tf=tiefenart((VkImage)f->depth_image,w,h);fremdes(1,(VkImage)f->depth_image,tf,41,w,h,tf!=100);fremdes(2,(VkImage)f->motion_image,83,34,w,h,0);
 #ifdef MESSEN
@@ -170,7 +190,7 @@ static bool maus(uintptr_t u,uint8_t b,int32_t dx,int32_t dy,int32_t r){tasten[1
  // Waffenrad: das Plugin will die rohe Mausbewegung und verschluckt sie, solange es offen ist
  if(stand!=1||!base[A_RAD])return false;if(dx|dy){static u8 q;u8 p[48]={0};*(u32*)(p+4)=48;*(int*)(p+0x24)=dx;*(int*)(p+0x28)=dy;((W void(*)(void*,void*))(base+A_MAUS))(p,&q);}return true;}
 // Helmanzeige in PengVIns Einblendung legen
-static void einbl(uintptr_t u,const pengvin_overlay_t*o){if(!o||stand!=1||!o->draw_mesh||!o->canvas_update_rect||!o->canvas_draw||!o->push_clip)return;ebr=o->width;eho=o->height;hilfe_zeichnen(o);
+static void einbl_(uintptr_t u,const pengvin_overlay_t*o){if(!o||stand!=1||!o->draw_mesh||!o->canvas_update_rect||!o->canvas_draw||!o->push_clip)return;ebr=o->width;eho=o->height;hilfe_zeichnen(o);
 #ifdef MESSEN
  if(o->text&&o->measure){char b[120];int g=MRUNDEN*6*MDAUER,z=mzeit;if(z>=g)snprintf(b,120,"%s",hdeutsch()?"Messung fertig, du kannst das Spiel schliessen":"Measurement done");else snprintf(b,120,"Messung %d:%02d / %d:%02d%s",z/60,z%60,g/60,g%60,msuch?"  -  Anzug anlegen":"");htext(o,b,30*o->height/1080.f,20*o->height/1080.f,20*o->height/1080.f,1,0.85f,0.4f,1,0);}
 #endif
@@ -190,18 +210,25 @@ static void einbl(uintptr_t u,const pengvin_overlay_t*o){if(!o||stand!=1||!o->dr
    gezeigt=nr;}}hudliest=-1;}
  if(!tw)return;float sx=o->width/(float)tw,sy=o->height/(float)th;if(ng)o->draw_mesh(o->ctx,0,gv,ng*4,ix,ng*6);
  for(u32 a=0;a<n;a++){u32 t=sp[a]>>6,s=sp[a]&63;float x=(so[a]&0xffff)*256*sx,y=(so[a]>>16)*64*sy;o->push_clip(o->ctx,x,y,256*sx,64*sy);o->canvas_draw(o->ctx,tu[t].id,x,y-s*64*sy,256*sx,4096*sy,1,1,1,1);o->pop_clip(o->ctx);}}
+#ifdef TESTLAUF
+static u32 tl_bild;
+#define TBILD tl_bild++;
+#else
+#define TBILD
+#endif
+static void einbl(uintptr_t u,const pengvin_overlay_t*o){TBILD static double s;static u32 n,h0,z;int da=!hudaus&&hudziehen;double a=jetztS();einbl_(u,o);if(!da)return;s+=jetztS()-a;if(++n<1200)return;if(z++<40)say("Helmanzeige %ux%u: Einblendung %.2f ms je Bild, %.1f Kacheln je Bild neu",ebr,eho,s*1000/n,(hudhoch-h0)/(double)n);s=0;n=0;h0=hudhoch;}
 static void zu(uintptr_t u){if(stand==1)setze(0);kam_aus();if(ffxplatz&&*ffxplatz==(u64)ffx_mit)schreiben(ffxplatz,&ffxecht,8);}
 #include "../../gemeinsam/polizei.h"
 #include "../../gemeinsam/behalten.h"
 static void takt(uintptr_t u,uint32_t f,double dt,bool da){static double tn;if(da)polizei_takt(stand==1&&base&&base[A_ANZUG]);double tj=jetztS();if(tj>tn){tn=tj+1;tabgleich(ta,TN(ta),tw,TN(tw),0);behalten_merken();}if(hzeig){hzeig=0;hwunsch=3;}if(da)__atomic_add_fetch(&bereitS,1,5);
  // Hat VISE die Mod doch stillgelegt, steht der Takt mitten in der Arbeit: Anzug nicht mehr zeichnen statt haengen bleiben
- static int nr,wie;if(stand==1&&drin&&taktnr==nr){if(++wie>120){stand=-2;base[A_ANZUG]=0;*(int*)(base+A_UEBERGANG)=0;seh_rein(0);setze(0);hinweis(tdeutsch()?"VIronMan wurde nach einem Fehler gestoppt. Nach einem Neustart des Spiels geht der Anzug wieder.":"VIronMan stopped after an error. Restart the game to use the suit again.");}}else wie=0;nr=taktnr;}
+ static int nr,wie;if(stand==1&&drin&&taktnr==nr){if(++wie>120){stand=-2;base[A_ANZUG]=0;*(int*)(base+A_UEBERGANG)=0;seh_rein(0);setze(0);hinweis(tdeutsch()?"VIronMan nach einem Fehler gestoppt.\nSpiel neu starten, dann geht es wieder.":"VIronMan stopped after an error.\nRestart the game to use the suit.");}}else wie=0;nr=taktnr;}
 static void anmelden(uintptr_t u,pengvin_utf8_t n,pengvin_utf8_t p){char b[1500];int k=snprintf(b,1500,"{\"name\":\"%s\",\"dir\":\"%s\",\"init\":\"0x%lx\",\"shutdown\":\"0x0\"}",mid,mdir,(u64)vm_init);static const char t[]="vise:register_plugin";H->events.emit(H->events.ctx,(pengvin_utf8_t){(void*)t,sizeof t-1},(pengvin_utf8_t){(void*)b,k},1);}
 __attribute__((visibility("default"))) bool pengvin_mod_entry(const pengvin_host_api_t*h,pengvin_mod_callbacks_t*c){if(!h||h->abi_version!=PENGVIN_MOD_ABI_VERSION||h->size<offsetof(pengvin_host_api_t,line)||h->title_base!=GAME)return false;static pengvin_host_api_t kop;memcpy(&kop,h,h->size<sizeof kop?h->size:sizeof kop);H=&kop;
  snprintf(mdir,512,"%.*s",(int)h->mod_dir.len,(char*)h->mod_dir.data);snprintf(mid,64,"%.*s",(int)h->mod_id.len,(char*)h->mod_id.data);Dl_info di;if(dladdr((void*)vm_init,&di))dlopen(di.dli_fname,RTLD_NOW|RTLD_NODELETE);
  snprintf(datdir,512,"%.*s",(int)h->data_dir.len,(char*)h->data_dir.data);snprintf(marke,600,"%.*s/startet",(int)h->data_dir.len,(char*)h->data_dir.data);c->size=sizeof*c;c->tick=takt;c->on_mouse=maus;c->shutdown=zu;c->overlay=einbl;static const char r[]="vise:ready";H->events.subscribe(H->events.ctx,(pengvin_utf8_t){(void*)r,sizeof r-1},anmelden,0);anmelden(0,(pengvin_utf8_t){0},(pengvin_utf8_t){0});H->world.register_pre_upscale(H->world.ctx,vorBild,0);
 #define U8(t) ((pengvin_utf8_t){(void*)t,sizeof t-1})
- polizei_melden("Police react to Iron Man","Polizei reagiert auf Iron Man","What the suit does counts as yours and can bring you a wanted level. Off: no wanted level while the suit is on.","Was der Anzug anrichtet, zaehlt als deine Tat und bringt Fahndungssterne. Aus: keine Sterne, solange der Anzug an ist.");
+ polizei_melden("Police react to Iron Man","Polizei reagiert auf Iron Man","What the suit does counts as yours and can bring you a wanted level. Off: no wanted level while the suit is on.","Was der Anzug anrichtet, gilt als deine Tat und bringt Fahndungssterne. Aus: keine Sterne, solange der Anzug an ist.");
  if(H->config.register_bool){hcfg=H->config.register_bool(H->config.ctx,U8("show_keys"),U8("Show the keys"),U8("Lists the keys and buttons once after the game starts, when the reactor is ready and when the suit first goes on."),true,0,0);hda=1;}if(H->config.register_bool){rcfg=H->config.register_bool(H->config.ctx,U8("pick_reactor"),U8("Pick the reactor every time"),U8("The suit needs the arc reactor picked in the weapon wheel each time. Off: once is enough, as in the original."),true,0,0);rda=1;}
  if(H->config.register_bool){fcfg=H->config.register_bool(H->config.ctx,U8("reactor_fall"),U8("Calm fall with reactor"),U8("When wearing the arc reactor without the suit, fall calmly instead of flailing until you put the suit on."),true,0,0);fda=1;}
  if(H->config.register_int){kcfg=H->config.register_int(H->config.ctx,U8("flight_view"),U8("Wider view in flight"),U8("Degrees added to the camera's view while flying, so the suit looks farther away. 0: as in the original."),12,0,35,1,0,0);kda=1;}

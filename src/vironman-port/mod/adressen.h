@@ -42,3 +42,4 @@
 #define A_SPAET 0x6c090
 #define A_HELM 0x3ab6c0
 #define A_HELMBILD 0x2ef6e8
+#define PORTFASSUNG "2.1.0-pengvin.2"
