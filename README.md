@@ -1,6 +1,6 @@
 # Iron Man v2 for PengVIn (a port of VIronMan)
 
-**This is a port, not our own mod.** The mod is **[VIronMan](https://github.com/ApolloVulpez/VIronMan) by ApolloVulpez**, version 0.3.1. The suit, the flight, the weapons, the helmet display and the sounds are all their work. All credit goes to them, and the port is published with their permission. If you like the mod, support the author: **[ApolloVulpez on Ko-fi](https://ko-fi.com/apollovulpez)**.
+**This is a port, not our own mod.** The mod is **[VIronMan](https://github.com/ApolloVulpez/VIronMan) by ApolloVulpez**, version 0.3.2. The suit, the flight, the weapons, the helmet display and the sounds are all their work. All credit goes to them, and the port is published with their permission. If you like the mod, support the author: **[ApolloVulpez on Ko-fi](https://ko-fi.com/apollovulpez)**.
 
 This port makes it run on Linux with [PengVIn](https://git.gtahub.st/pengvin-community).
 
@@ -49,7 +49,11 @@ Keys can be changed in the pause menu: PengVIn → Mods → Iron Man v2. Everyth
 - **Calm fall with reactor** (on by default): with the arc reactor on your chest you fall calmly instead of flailing, without a parachute.
 - **Wider view in flight** (12 degrees by default, 0 to 35): makes the suit look farther away while flying. 0 is the original view.
 
-English and German, following the language of the game.
+The port's own texts are in English and German, following the language of the game.
+
+## Language of the helmet display
+
+The display follows the language of the game too. English, German and Simplified Chinese are included. To add another language, copy `VIronMan/lang/en.ini` in the mod's folder (the first start writes it), name the copy for example `fr.ini` and translate what is behind the `=`. `Language` in `VIronMan.ini` picks a file by hand, `Language = en` keeps it in English. Keep a copy of your own file, an update replaces the folder. Scripts that Windows has to shape, such as Arabic, Thai or Hindi, stay empty in this port.
 
 ## What the port changes
 

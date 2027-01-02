@@ -26,12 +26,12 @@ static int hud_init(u32 w,u32 h){
   char p[700];snprintf(p,700,"%s/kacheln.spv",spvdir);int f=open(p,O_RDONLY);struct stat s;if(f<0||fstat(f,&s)){say("kacheln.spv fehlt");return 0;}u32*c=malloc(s.st_size);int ok=read(f,c,s.st_size)==s.st_size;close(f);VkShaderModule m=0;VkShaderModuleCreateInfo ci={VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,0,0,s.st_size,c};if(ok)VK(vk_CreateShaderModule(G,&ci,0,&m));free(c);if(!m)return 0;
   VkDescriptorSetLayoutBinding b[3]={{0,3,1,0x20},{1,7,1,0x20},{2,7,1,0x20}};VkDescriptorSetLayoutCreateInfo l={VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,0,0,3,b};VK(vk_CreateDescriptorSetLayout(G,&l,0,&hdsl));VkPushConstantRange pr={0x20,0,4};VkPipelineLayoutCreateInfo pl={VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,0,0,1,&hdsl,1,&pr};VK(vk_CreatePipelineLayout(G,&pl,0,&hpl));
   VkComputePipelineCreateInfo cc={VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,0,0,{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,0,0,0x20,m,"main"},hpl};VK(vk_CreateComputePipelines(G,0,1,&cc,0,&hpipe));
-  VkDescriptorPoolSize z[]={{3,12},{7,24}};VkDescriptorPoolCreateInfo pc={VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,0,0,12,2,z};VK(vk_CreateDescriptorPool(G,&pc,0,&hpool));
+  VkDescriptorPoolSize z[]={{3,24},{7,48}};VkDescriptorPoolCreateInfo pc={VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,0,0,24,2,z};VK(vk_CreateDescriptorPool(G,&pc,0,&hpool));
   rdesc k={1,0,0,KW_N*4,1,1,1,0,1,0,1,0},q={1,0,0,(u64)STREIFEN*SBYTE,1,1,1,0,1,0,1,0};kkarte=mkres(&k,1);zkarte=mkres(&q,1);if(gfehler)return 0;
   for(int i=0;i<PLAETZE;i++){platz[i].k=mkres(&k,3);platz[i].z=mkres(&q,3);if(gfehler)return 0;memset(platz[i].k->map,0,k.w);}
   if(gfehler)return 0;}
  // Groesse gewechselt: neues Bild, das alte bleibt liegen, bis die Karte sicher damit fertig ist (hoechstens ein paar Mal je Sitzung)
- static int wechsel;if(++wechsel>12)return 0;rdesc d={3,0,0,w,h,1,1,28,1,0,0,5};hudbild=mkres(&d,1);if(gfehler)return 0;{VkDescriptorSetAllocateInfo a={VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,0,hpool,1,&hdsl};VK(vk_AllocateDescriptorSets(G,&a,&hds));if(gfehler)return 0;hud_satz(hds);}hudw=w;hudh=h;hudneu=-1;return 1;}
+ static int wechsel;if(++wechsel>24)return 0;rdesc d={3,0,0,w,h,1,1,28,1,0,0,5};hudbild=mkres(&d,1);if(gfehler)return 0;{VkDescriptorSetAllocateInfo a={VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,0,hpool,1,&hdsl};VK(vk_AllocateDescriptorSets(G,&a,&hds));if(gfehler)return 0;hud_satz(hds);}hudw=w;hudh=h;hudneu=-1;return 1;}
 #ifdef ZEIT
 // Nur Pruefstand: Zeit auf der Karte je Abschnitt
 static VkQueryPool zpool;static u64 zsum[8];static u32 zn,zbild;static PFN_vkCmdWriteTimestamp zts;static PFN_vkGetQueryPoolResults zgr;static PFN_vkCmdResetQueryPool zrs;
@@ -45,6 +45,8 @@ static void schritt(VkCommandBuffer c,u32 s){vk_CmdPushConstants(c,hpl,0x20,0,4,
 // zeichnet die Anzeige auf cmd; w und h sind die Groesse der Einblendung
 static void hud_bild(VkCommandBuffer c,u32 w,u32 h){
  if(hudaus||!hudda||w<640||h<360||w>8192||h>8192||base[A_HUDAUS])return;w&=~1u;h&=~1u;while(w>3840||h>2160){w=w*3/4;h=h*3/4;}
+ // Wer das Fenster am Rand zieht, aendert die Groesse laufend: erst umstellen, wenn sie eine halbe Sekunde steht
+ {static u32 lw,lh;static double seit;if(hudbild&&(w!=hudw||h!=hudh)){if(w!=lw||h!=lh){lw=w;lh=h;seit=jetztS();}if(jetztS()-seit<0.5)return;}else lw=0;}
  if((!hudbild||w!=hudw||h!=hudh)&&!hud_init(w,h)){hudaus=1;say("Helmanzeige nicht verfuegbar");return;}
  int i=-1;for(int k=1;k<=PLAETZE;k++){int j=(hudnr+k)%PLAETZE;if(j!=hudliest&&j!=hudneu){i=j;break;}}if(i<0)return;if(platz[i].nr&&((volatile u32*)platz[i].k->map)[4]!=platz[i].nr&&hudnr-platz[i].nr<8)return;
  int64_t*schloss=(int64_t*)(base+A_HUDSCHLOSS);if(!TryAcquireSRWLockExclusive_(schloss))return;
